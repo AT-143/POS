@@ -1,0 +1,45 @@
+<UserControl x:Class="RestaurantPOS.Desktop.Views.InvoiceDesignerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:RestaurantPOS.Desktop.ViewModels"
+             Background="{DynamicResource BgPrimaryBrush}">
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Invoice designer" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,16" />
+                <TextBlock Text="Layout" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <UniformGrid Columns="3" Margin="0,8,0,16">
+                    <Button Content="58mm" MinHeight="44" Margin="4" Style="{StaticResource NavButtonStyle}" Command="{Binding SetLayoutCommand}" CommandParameter="58" />
+                    <Button Content="80mm" MinHeight="44" Margin="4" Style="{StaticResource NavButtonStyle}" Command="{Binding SetLayoutCommand}" CommandParameter="80" />
+                    <Button Content="A4" MinHeight="44" Margin="4" Style="{StaticResource NavButtonStyle}" Command="{Binding SetLayoutCommand}" CommandParameter="210" />
+                </UniformGrid>
+                <TextBlock Text="Title" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBox Text="{Binding Template.Title.Text, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Margin="0,4,0,12" />
+                <TextBlock Text="Restaurant name" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBox Text="{Binding Template.Restaurant.LegalName, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Margin="0,4,0,12" />
+                <TextBlock Text="GSTIN (display)" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBox Text="{Binding Template.Restaurant.Gstin, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Margin="0,4,0,12" />
+                <TextBlock Text="Optional fields (display only)" Foreground="{DynamicResource TextMutedBrush}" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Toggle HSN" Margin="0,0,8,0" Style="{StaticResource NavButtonStyle}" Command="{Binding ToggleFieldCommand}" CommandParameter="hsn" />
+                    <Button Content="Toggle tax breakup" Margin="0,0,8,0" Style="{StaticResource NavButtonStyle}" Command="{Binding ToggleFieldCommand}" CommandParameter="tax" />
+                    <Button Content="Toggle QR" Style="{StaticResource NavButtonStyle}" Command="{Binding ToggleFieldCommand}" CommandParameter="qr" />
+                </StackPanel>
+                <Button Content="Save template version" Margin="0,20,0,0" MinHeight="48" Style="{StaticResource AccentButtonStyle}" Command="{Binding SaveTemplateCommand}" />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Column="1" Margin="16,0,0,0" Background="{DynamicResource BgSecondaryBrush}" CornerRadius="12" Padding="12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Live preview" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBox Text="{Binding PreviewText}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13"
+                         Background="{DynamicResource BgCardBrush}" Foreground="{DynamicResource TextPrimaryBrush}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

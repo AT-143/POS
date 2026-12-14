@@ -1,0 +1,51 @@
+<UserControl x:Class="RestaurantPOS.Desktop.Views.PrinterSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource BgPrimaryBrush}">
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+            <TextBlock Text="Printer configuration" FontSize="22" FontWeight="Bold" />
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,16" />
+            <ListBox ItemsSource="{Binding Printers}" SelectedItem="{Binding SelectedPrinter}" MinHeight="200" />
+            <TextBlock Text="Name" Margin="0,12,0,4" />
+            <TextBox Text="{Binding EditName}" MinHeight="40" />
+            <TextBlock Text="Connection" Margin="0,8,0,4" />
+            <ComboBox SelectedValue="{Binding EditConnectionType}" MinHeight="40">
+                <ComboBoxItem Content="TcpRaw9100" />
+                <ComboBoxItem Content="WindowsUsbSpooler" />
+                <ComboBoxItem Content="WindowsLanSpooler" />
+                <ComboBoxItem Content="AndroidBluetooth" />
+                <ComboBoxItem Content="AndroidLan" />
+            </ComboBox>
+            <TextBlock Text="Address (spooler name or host:port)" Margin="0,8,0,4" />
+            <TextBox Text="{Binding EditAddress}" MinHeight="40" />
+            <TextBlock Text="Paper width (58 / 80)" Margin="0,8,0,4" />
+            <TextBox Text="{Binding EditPaperWidth}" MinHeight="40" />
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <Button Content="Refresh" Style="{StaticResource NavButtonStyle}" Margin="0,0,8,0" Command="{Binding LoadCommand}" />
+                <Button Content="Save" Style="{StaticResource NavButtonStyle}" Margin="0,0,8,0" Command="{Binding SavePrinterCommand}" />
+                <Button Content="Test print" Style="{StaticResource AccentButtonStyle}" Command="{Binding TestPrintCommand}" />
+            </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+            <TextBlock Text="Discovered (Windows USB/LAN spooler)" FontWeight="SemiBold" />
+            <ListBox ItemsSource="{Binding DiscoveredPrinters}" MinHeight="160" Margin="0,8,0,16" />
+            <TextBlock Text="Print job queue / history" FontWeight="SemiBold" />
+            <ListBox ItemsSource="{Binding RecentJobs}" MinHeight="260" Margin="0,8,0,0">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding JobType}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Status}" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding LastError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,46 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.db
+*.db-shm
+*.db-wal
+
+## Secrets
+appsettings.*.local.json
+.env
+.env.local
+
+## IDE
+.idea/
+*.swp
+
+## OS
+Thumbs.db
+.DS_Store
+.neon
+node_modules/
+
+# Build outputs
+**/bin/
+**/obj/
+.vs/
+
+# Published application builds
+/publish/
+
+# IDE files
+*.user
+*.suo
+
+# Secrets and local configuration
+.env
+.env.local
+appsettings.Development.json
+
+# Temporary files
+*.log
+*.tmp

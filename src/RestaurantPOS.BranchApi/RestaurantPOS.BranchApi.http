@@ -1,0 +1,6 @@
+@RestaurantPOS.BranchApi_HostAddress = http://localhost:5030
+
+GET {{RestaurantPOS.BranchApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

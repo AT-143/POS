@@ -1,0 +1,50 @@
+---
+description: RestaurantPOS permanent development rules (architecture, security, delivery)
+alwaysApply: true
+---
+
+# RestaurantPOS development rules
+
+## Before coding
+
+1. Inspect relevant project structure and existing modules.
+2. Read `docs/SPECIFICATION.md` and module-specific docs when changing behavior.
+3. Define data relationships, API contracts, and sync rules before implementation.
+4. Implement **one module at a time**; do not generate the full product in a single change.
+
+## Architecture
+
+- Use clean architecture: **Domain → Application → Infrastructure → Presentation**.
+- **Domain** has no infrastructure or UI dependencies.
+- **Business logic** lives in Application/Domain only once—never duplicate across Desktop, Android, APIs, or workers.
+- Use **UUIDs** for all business records that sync.
+- Three storage tiers: **Cloud PostgreSQL**, **Branch PostgreSQL**, **Device SQLite** (queue/cache).
+
+## Sync and data integrity
+
+- Use **outbox/inbox**, idempotency keys, retries, checkpoints, and audit logging.
+- **Never lose a finalized bill** because of network failure.
+- **Never silently overwrite** finalized financial records during conflict resolution.
+- Store **immutable tax snapshots** on finalized bills; do not recalculate historical bills when tax settings change.
+
+## Security
+
+- **RBAC**, JWT + refresh rotation, device registration, HTTPS, tenant isolation.
+- **Never** embed production database credentials in Desktop or Android apps.
+- **Never** commit secrets (`.env`, user secrets, production connection strings).
+
+## Coding standards
+
+- **Nullable reference types** enabled; avoid suppressions without justification.
+- Prefer **async/await** for I/O; no blocking calls on UI or API threads.
+- Use **dependency injection** and structured logging.
+- Use **EF Core migrations** for schema changes.
+- Central package versions via `Directory.Packages.props`.
+
+## Delivery per module
+
+For each module: implement → build → unit tests → integration tests where appropriate → fix errors → update docs → summarize completed work and remaining tasks.
+
+## Milestone discipline
+
+Do not implement billing UI, menu management, or other business modules until the foundation (auth, tenancy, sync pipeline) plan for that milestone is agreed and scaffolded.

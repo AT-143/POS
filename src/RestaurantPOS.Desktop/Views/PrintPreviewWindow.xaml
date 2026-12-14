@@ -1,0 +1,33 @@
+<Window x:Class="RestaurantPOS.Desktop.Views.PrintPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Print preview" Height="680" Width="520" MinHeight="480" MinWidth="420"
+        Icon="pack://application:,,,/Assets/Branding/chittibabu.ico"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource BgPrimaryBrush}">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Print" MinWidth="120" MinHeight="44" Margin="0,0,8,0"
+                        Style="{StaticResource AccentButtonStyle}" Click="OnPrintClick" />
+                <Button Content="Close" MinWidth="100" MinHeight="44" Style="{StaticResource NavButtonStyle}" Click="OnCloseClick" />
+            </StackPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock x:Name="HeaderText" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+        </StackPanel>
+        <Border Background="#E8ECF1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <Border Background="White" BorderBrush="#C5CDD9" BorderThickness="1" Padding="4"
+                        HorizontalAlignment="Center">
+                    <RichTextBox x:Name="PreviewBody" IsReadOnly="True" BorderThickness="0" MinHeight="320"
+                                 HorizontalAlignment="Left" HorizontalScrollBarVisibility="Disabled"
+                                 Background="Transparent" Foreground="Black"
+                                 VerticalScrollBarVisibility="Disabled" />
+                </Border>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

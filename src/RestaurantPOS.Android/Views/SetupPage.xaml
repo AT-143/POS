@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantPOS.Android.Views.SetupPage"
+             Title="Device setup">
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="12">
+            <Label Text="Branch server (Wi‑Fi)" FontAttributes="Bold" />
+            <Entry Placeholder="Branch API URL" Text="{Binding BranchApiUrl}" />
+            <Entry Placeholder="Cloud API URL" Text="{Binding CloudApiUrl}" />
+            <Button Text="Load branches" Command="{Binding LoadBranchesCommand}" />
+            <Picker Title="Branch" ItemsSource="{Binding Branches}" ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding SelectedBranch}" />
+            <Entry Placeholder="Device name" Text="{Binding DeviceName}" />
+            <Entry Placeholder="Registration code" Text="{Binding RegistrationCode}" />
+            <Button Text="Register device" Command="{Binding RegisterDeviceCommand}" />
+            <Button Text="Continue to POS" Command="{Binding SaveAndContinueCommand}" />
+            <Label Text="{Binding StatusMessage}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

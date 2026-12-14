@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantPOS.Android.Views.PaymentPage"
+             Title="Payment">
+    <VerticalStackLayout Padding="24" Spacing="12">
+        <Label Text="Collect payment" FontSize="22" FontAttributes="Bold" />
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <Button Text="Cash" Command="{Binding SetMethodCommand}" CommandParameter="Cash" />
+            <Button Grid.Column="1" Text="UPI" Command="{Binding SetMethodCommand}" CommandParameter="UPI" />
+            <Button Grid.Column="2" Text="Card" Command="{Binding SetMethodCommand}" CommandParameter="Card" />
+        </Grid>
+        <Label Text="{Binding PaymentMethod, StringFormat='Method: {0}'}" />
+        <Button Text="Complete" Command="{Binding CompleteCommand}" />
+        <Button Text="Cancel" Command="{Binding CancelCommand}" />
+        <Label Text="{Binding StatusMessage}" />
+    </VerticalStackLayout>
+</ContentPage>

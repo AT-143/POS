@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Defaults match UiThemeService light palette (overridden at startup from saved preferences). -->
+    <Color x:Key="BgPrimaryColor">#E4E9F0</Color>
+    <Color x:Key="BgSecondaryColor">#F4F6F9</Color>
+    <Color x:Key="BgSidebarColor">#EBEFF5</Color>
+    <Color x:Key="BgCardColor">#FFFFFF</Color>
+    <Color x:Key="AccentColor">#D97706</Color>
+    <Color x:Key="AccentMutedColor">#FEF3C7</Color>
+    <Color x:Key="AccentSoftColor">#B45309</Color>
+    <Color x:Key="SurfaceElevatedColor">#EEF2F7</Color>
+    <Color x:Key="HoverSurfaceColor">#DCE3ED</Color>
+    <Color x:Key="TextPrimaryColor">#0F172A</Color>
+    <Color x:Key="TextMutedColor">#5B6578</Color>
+    <Color x:Key="BorderColor">#C5CDD9</Color>
+    <Color x:Key="SuccessColor">#16A34A</Color>
+    <Color x:Key="DangerColor">#DC2626</Color>
+
+    <SolidColorBrush x:Key="BgPrimaryBrush" Color="{StaticResource BgPrimaryColor}" />
+    <SolidColorBrush x:Key="BgSecondaryBrush" Color="{StaticResource BgSecondaryColor}" />
+    <SolidColorBrush x:Key="BgSidebarBrush" Color="{StaticResource BgSidebarColor}" />
+    <SolidColorBrush x:Key="BgCardBrush" Color="{StaticResource BgCardColor}" />
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentMutedBrush" Color="{StaticResource AccentMutedColor}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+    <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="{StaticResource SurfaceElevatedColor}" />
+    <SolidColorBrush x:Key="HoverSurfaceBrush" Color="{StaticResource HoverSurfaceColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="OnAccentForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#A80F172A" />
+
+    <Duration x:Key="UiDurationFast">0:0:0.12</Duration>
+    <Duration x:Key="UiDurationMedium">0:0:0.22</Duration>
+    <Duration x:Key="UiDurationSlow">0:0:0.34</Duration>
+</ResourceDictionary>

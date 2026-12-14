@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="RestaurantPOS.Android.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:RestaurantPOS.Android.Views"
+    Title="Restaurant POS"
+    Shell.FlyoutBehavior="Disabled">
+
+    <Shell.Resources>
+        <Style TargetType="Label" x:Key="StatusPill">
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
+    </Shell.Resources>
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto" Padding="8,0">
+            <Label Text="Restaurant POS" FontAttributes="Bold" VerticalOptions="Center" />
+            <Border Grid.Column="1" StrokeShape="RoundRectangle 12" Padding="8,4"
+                    Background="{Binding IndicatorColor}">
+                <Label Text="{Binding StatusLabel}" Style="{StaticResource StatusPill}" />
+            </Border>
+        </Grid>
+    </Shell.TitleView>
+
+    <TabBar>
+        <ShellContent Title="POS" Icon="dotnet_bot.png" ContentTemplate="{DataTemplate views:PosPage}" Route="pos" />
+        <ShellContent Title="Tables" ContentTemplate="{DataTemplate views:TablesPage}" Route="tables" />
+        <ShellContent Title="History" ContentTemplate="{DataTemplate views:HistoryPage}" Route="history" />
+        <ShellContent Title="Settings" ContentTemplate="{DataTemplate views:SettingsPage}" Route="settings" />
+    </TabBar>
+</Shell>

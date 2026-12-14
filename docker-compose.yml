@@ -1,0 +1,26 @@
+services:
+  postgres-cloud:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: restaurantpos
+      POSTGRES_PASSWORD: dev_password_change_me
+      POSTGRES_DB: restaurantpos_cloud
+    ports:
+      - "5432:5432"
+    volumes:
+      - cloud_pg_data:/var/lib/postgresql/data
+
+  postgres-branch:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: restaurantpos
+      POSTGRES_PASSWORD: dev_password_change_me
+      POSTGRES_DB: restaurantpos_branch
+    ports:
+      - "5433:5432"
+    volumes:
+      - branch_pg_data:/var/lib/postgresql/data
+
+volumes:
+  cloud_pg_data:
+  branch_pg_data:

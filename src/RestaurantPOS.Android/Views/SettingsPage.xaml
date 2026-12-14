@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RestaurantPOS.Android.Views.SettingsPage"
+             Title="Settings">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="10">
+            <Label Text="Branch API (restart after change)" FontAttributes="Bold" />
+            <Entry Text="{Binding BranchApiUrl}" />
+            <Button Text="Save URLs" Command="{Binding SaveUrlsCommand}" />
+            <Label Text="LAN printer test" FontAttributes="Bold" />
+            <Entry Placeholder="Host" Text="{Binding LanPrinterHost}" />
+            <Entry Placeholder="Port" Text="{Binding LanPrinterPort}" Keyboard="Numeric" />
+            <Button Text="Test LAN print" Command="{Binding TestLanPrintCommand}" />
+            <Label Text="Bluetooth (paired SPP)" FontAttributes="Bold" />
+            <Entry Placeholder="MAC AA:BB:CC:DD:EE:FF" Text="{Binding BluetoothMac}" />
+            <Button Text="Test Bluetooth print" Command="{Binding TestBluetoothPrintCommand}" />
+            <Button Text="Sample KOT via branch printer" Command="{Binding PrintSampleKotCommand}" />
+            <Button Text="Logout" Command="{Binding LogoutCommand}" />
+            <Label Text="{Binding StatusMessage}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

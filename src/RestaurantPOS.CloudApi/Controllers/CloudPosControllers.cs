@@ -1,0 +1,259 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RestaurantPOS.Application.Abstractions;
+using RestaurantPOS.Application.Authorization;
+using RestaurantPOS.Contracts.Catalog;
+using RestaurantPOS.Contracts.Gst;
+using RestaurantPOS.Domain.Entities.Billing;
+using RestaurantPOS.Domain.Entities.Catalog;
+using RestaurantPOS.Domain.Enums;
+using RestaurantPOS.Infrastructure.Persistence;
+using RestaurantPOS.Infrastructure.Services.Catalog;
+using RestaurantPOS.Infrastructure.Services.Gst;
+
+namespace RestaurantPOS.CloudApi.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/v1/categories")]
+public sealed class CloudCategoriesController(
+    IBranchCrudService<Category> service,
+    BranchDbContext dbContext,
+    ITenantContext tenantContext) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<IEnumerable<CategoryDto>>> List(CancellationToken cancellationToken)
+    {
+        var items = await service.ListAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(items.Select(entity => new CategoryDto(entity.Id, entity.Name, entity.SortOrder, entity.IsActive)));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<CategoryDto>> Create([FromBody] CreateCategoryRequest request, CancellationToken cancellationToken)
+    {
+        var trimmedName = request.Name.Trim();
+        if (await CategoryCatalogRules.HasActiveDuplicateNameAsync(
+                dbContext,
+                tenantContext,
+                trimmedName,
+                excludeCategoryId: null,
+                cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return Conflict($"A category named “{trimmedName}” already exists.");
+        }
+
+        var category = new Category
+        {
+            Name = trimmedName,
+            SortOrder = request.SortOrder,
+            IsActive = true,
+        };
+        if (request.Id is Guid categoryId && categoryId != Guid.Empty)
+        {
+            category.Id = categoryId;
+        }
+
+        var entity = await service.CreateAsync(category, cancellationToken).ConfigureAwait(false);
+
+        return Ok(new CategoryDto(entity.Id, entity.Name, entity.SortOrder, entity.IsActive));
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<CategoryDto>> Update(Guid id, [FromBody] UpdateCategoryRequest request, CancellationToken cancellationToken)
+    {
+        var trimmedName = request.Name.Trim();
+        if (request.IsActive
+            && await CategoryCatalogRules.HasActiveDuplicateNameAsync(
+                dbContext,
+                tenantContext,
+                trimmedName,
+                excludeCategoryId: id,
+                cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return Conflict($"A category named “{trimmedName}” already exists.");
+        }
+
+        var entity = await service.UpdateAsync(id, category =>
+        {
+            category.Name = trimmedName;
+            category.SortOrder = request.SortOrder;
+            category.IsActive = request.IsActive;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return entity is null ? NotFound() : Ok(new CategoryDto(entity.Id, entity.Name, entity.SortOrder, entity.IsActive));
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        if (await CategoryCatalogRules.CategoryHasMenuItemsAsync(dbContext, tenantContext, id, cancellationToken)
+            .ConfigureAwait(false))
+        {
+            return Conflict(
+                "This category cannot be removed because it still has menu items. Move or remove those items first.");
+        }
+
+        var entity = await service.UpdateAsync(
+                id,
+                category => category.IsActive = false,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return entity is null ? NotFound() : NoContent();
+    }
+}
+
+[ApiController]
+[Authorize]
+[Route("api/v1/products")]
+public sealed class CloudProductsController(IBranchCrudService<Product> service, BranchDbContext dbContext, ITenantContext tenantContext) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<IEnumerable<ProductDto>>> List(CancellationToken cancellationToken)
+    {
+        var items = await dbContext.Products.AsNoTracking()
+            .Include(product => product.TaxClassification)
+            .Where(product => product.OrganizationId == tenantContext.OrganizationId && product.BranchId == tenantContext.BranchId)
+            .OrderBy(product => product.Name)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(items.Select(GstMapping.ToProductDto));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductRequest request, CancellationToken cancellationToken)
+    {
+        var takeaway = request.TakeawayBasePrice ?? request.BasePrice;
+        var dineIn = request.DineInBasePrice ?? request.BasePrice;
+        var taxClassificationId = request.TaxClassificationId;
+        if (taxClassificationId is null || taxClassificationId == Guid.Empty)
+        {
+            taxClassificationId = await dbContext.TaxClassifications.AsNoTracking()
+                .Where(entry => entry.OrganizationId == tenantContext.OrganizationId
+                    && entry.BranchId == tenantContext.BranchId)
+                .OrderBy(entry => entry.Code)
+                .Select(entry => entry.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (taxClassificationId == Guid.Empty)
+            {
+                return BadRequest("No tax classification configured for this branch.");
+            }
+        }
+
+        var product = new Product
+        {
+            CategoryId = request.CategoryId,
+            TaxClassificationId = taxClassificationId,
+            Name = request.Name,
+            Sku = request.Sku,
+            HsnSac = request.HsnSac,
+            BasePrice = takeaway,
+            DineInBasePrice = dineIn,
+            TakeawayBasePrice = takeaway,
+            IsActive = true,
+        };
+        if (request.Id is Guid productId && productId != Guid.Empty)
+        {
+            product.Id = productId;
+        }
+
+        var entity = await service.CreateAsync(product, cancellationToken).ConfigureAwait(false);
+
+        var loaded = await dbContext.Products.AsNoTracking().Include(product => product.TaxClassification)
+            .FirstAsync(product => product.Id == entity.Id, cancellationToken).ConfigureAwait(false);
+        return Ok(GstMapping.ToProductDto(loaded));
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<ActionResult<ProductDto>> Update(Guid id, [FromBody] UpdateProductRequest request, CancellationToken cancellationToken)
+    {
+        var entity = await service.UpdateAsync(id, product =>
+        {
+            var takeaway = request.TakeawayBasePrice ?? request.BasePrice;
+            var dineIn = request.DineInBasePrice ?? request.BasePrice;
+            product.CategoryId = request.CategoryId;
+            product.TaxClassificationId = request.TaxClassificationId;
+            product.Name = request.Name;
+            product.Sku = request.Sku;
+            product.BasePrice = takeaway;
+            product.DineInBasePrice = dineIn;
+            product.TakeawayBasePrice = takeaway;
+            product.IsActive = request.IsActive;
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (entity is null)
+        {
+            return NotFound();
+        }
+
+        var loaded = await dbContext.Products.AsNoTracking().Include(product => product.TaxClassification)
+            .FirstAsync(product => product.Id == entity.Id, cancellationToken).ConfigureAwait(false);
+        return Ok(GstMapping.ToProductDto(loaded));
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.CatalogWrite)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+        await service.DeleteAsync(id, cancellationToken).ConfigureAwait(false) ? NoContent() : NotFound();
+}
+
+[ApiController]
+[Authorize]
+[Route("api/v1/bills")]
+public sealed class CloudBillsController(
+    IBillFinalizationService finalizationService,
+    BranchDbContext dbContext,
+    ITenantContext tenantContext) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Policy = PermissionPolicies.BillsWrite)]
+    public async Task<ActionResult<IEnumerable<BillSummaryDto>>> List(
+        [FromQuery] int take = 100,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantContext.OrganizationId is null || tenantContext.BranchId is null)
+        {
+            return Unauthorized();
+        }
+
+        take = Math.Clamp(take, 1, 500);
+        var bills = await dbContext.Bills.AsNoTracking()
+            .Include(bill => bill.Payments)
+            .Where(bill => bill.OrganizationId == tenantContext.OrganizationId
+                && bill.BranchId == tenantContext.BranchId
+                && bill.IsFinalized)
+            .OrderByDescending(bill => bill.FinalizedAtUtc)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(bills.Select(bill =>
+        {
+            var payment = bill.Payments.OrderByDescending(p => p.RecordedAtUtc).FirstOrDefault();
+            return new BillSummaryDto(
+                bill.Id,
+                bill.BillNumber,
+                bill.GrandTotal,
+                payment?.Method.ToString() ?? "Unknown",
+                bill.FinalizedAtUtc);
+        }));
+    }
+
+    [HttpPost("finalize")]
+    [Authorize(Policy = PermissionPolicies.BillsWrite)]
+    public async Task<ActionResult<FinalizeBillResponse>> Finalize(
+        [FromBody] FinalizeBillRequest request,
+        CancellationToken cancellationToken) =>
+        Ok(await finalizationService.FinalizeAsync(request, cancellationToken).ConfigureAwait(false));
+}

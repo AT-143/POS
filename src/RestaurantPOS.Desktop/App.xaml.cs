@@ -1,0 +1,239 @@
+﻿using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using RestaurantPOS.Application.Hosting;
+using RestaurantPOS.Desktop.Configuration;
+using RestaurantPOS.Desktop.Persistence;
+using RestaurantPOS.Desktop.Services;
+using RestaurantPOS.Desktop.ViewModels;
+using RestaurantPOS.Desktop.Views;
+
+namespace RestaurantPOS.Desktop;
+
+public partial class App : System.Windows.Application
+{
+    private IHost? _host;
+
+    internal static IServiceProvider? Services => (Current as App)?._host?.Services;
+
+    public App()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+    }
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        _host = Host.CreateDefaultBuilder()
+            .UseContentRoot(AppContext.BaseDirectory)
+            .ConfigureAppConfiguration((context, config) =>
+            {
+                config.SetBasePath(context.HostingEnvironment.ContentRootPath);
+                NeonEnvFileLoader.TryApplyProcessEnvironment(context.HostingEnvironment.ContentRootPath);
+                config.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
+                config.AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: true);
+                config.AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["Desktop:CloudSyncEmail"] =
+                            Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_EMAIL")
+                            ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_EMAIL"),
+                        ["Desktop:CloudSyncPassword"] = NeonEnvFileLoader.SanitizeEnvValue(
+                            "RESTAURANTPOS_SEED_ADMIN_PASSWORD",
+                            Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_PASSWORD")
+                            ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_PASSWORD")
+                            ?? string.Empty),
+                    });
+            })
+            .ConfigureServices(ConfigureServices)
+            .Build();
+
+        await _host.StartAsync().ConfigureAwait(true);
+
+        _host.Services.GetRequiredService<IUiThemeService>().Load();
+
+        try
+        {
+            await InitializeLocalDatabaseAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _host.Services.GetRequiredService<ILogger<App>>()
+                .LogError(ex, "Local database setup failed — POS will open without full offline cache.");
+        }
+
+        var shell = _host.Services.GetRequiredService<ShellWindow>();
+        shell.Show();
+        base.OnStartup(e);
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        var logger = _host?.Services.GetService<ILogger<App>>();
+        logger?.LogError(e.Exception, "Unhandled UI exception — keeping POS open.");
+        e.Handled = true;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_host is not null)
+        {
+            try
+            {
+                // WPF does not reliably await async OnExit — block until embedded APIs are stopped.
+                _host.StopAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                _host.Services.GetService<ILogger<App>>()?.LogWarning(ex, "Host stop did not complete cleanly.");
+                EmbeddedServerProcessRegistry.StopRegisteredProcesses(
+                    _host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("EmbeddedServerShutdown"));
+            }
+
+            _host.Dispose();
+        }
+
+        base.OnExit(e);
+    }
+
+    private static void ConfigureServices(HostBuilderContext context, IServiceCollection services)
+    {
+        services.Configure<DesktopOptions>(context.Configuration.GetSection(DesktopOptions.SectionName));
+
+        var localDbPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RestaurantPOS",
+            "pos-local.db");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(localDbPath)!);
+        services.AddDbContextFactory<LocalPosDbContext>(options => options.UseSqlite($"Data Source={localDbPath}"));
+        services.Configure<HostOptions>(options =>
+        {
+            options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore;
+        });
+
+        services.AddSingleton<IApiSession, ApiSession>();
+        services.AddSingleton<IAppStatusService, AppStatusService>();
+        services.AddSingleton<IUiThemeService, UiThemeService>();
+        services.AddSingleton<IDesktopLocalSettingsStore, DesktopLocalSettingsStore>();
+        services.AddSingleton<IUILayoutService, LayoutService>();
+        services.AddSingleton<IPosSalesModeService, PosSalesModeService>();
+        services.AddSingleton<ITableSessionService, TableSessionService>();
+        services.AddSingleton<ITableOrderStore, TableOrderStore>();
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<ILocalCatalogRepository, LocalCatalogRepository>();
+        services.AddTransient<ICloudCatalogClient, CloudCatalogClient>();
+        services.AddTransient<ICloudBillingClient, CloudBillingClient>();
+        services.AddSingleton<IMenuCatalogExcelService, MenuCatalogExcelService>();
+        services.AddSingleton<ICatalogService, CatalogService>();
+        services.AddSingleton<ICloudSessionBootstrap, CloudSessionBootstrap>();
+        services.AddSingleton<ICloudCatalogSyncService, CloudCatalogSyncService>();
+        services.AddSingleton<ICloudBillSyncService, CloudBillSyncService>();
+        services.AddSingleton<IBranchKotSyncService, BranchKotSyncService>();
+        services.AddSingleton<ILocalBillArchiveService, LocalBillArchiveService>();
+        services.AddSingleton<ILocalOrderStore, LocalOrderStore>();
+        services.AddSingleton<ICounterGstSettings, CounterGstSettings>();
+        services.AddSingleton<IGstBillComposer, GstBillComposer>();
+        services.AddSingleton<IBillPreviewService, BillPreviewService>();
+        services.AddSingleton<IThermalReceiptPrintService, ThermalReceiptPrintService>();
+        services.AddSingleton<IKotPreviewService, KotPreviewService>();
+        services.AddSingleton<IDemoKitchenBoard, DemoKitchenBoard>();
+        services.AddSingleton<DemoActivityStore>();
+        services.AddSingleton<IOperationsBillPreviewBuilder, OperationsBillPreviewBuilder>();
+        services.AddTransient<IAuthClient, AuthClient>();
+        services.AddTransient<IBranchKitchenClient, BranchKitchenClient>();
+        services.AddTransient<IBranchBillingClient, BranchBillingClient>();
+        services.AddTransient<IAnalyticsClient, AnalyticsClient>();
+
+        services.AddHttpClient("BranchApi", (provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<DesktopOptions>>().Value;
+            client.BaseAddress = new Uri(options.BranchApiBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
+        services.AddHttpClient("CloudApi", (provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<DesktopOptions>>().Value;
+            client.BaseAddress = new Uri(options.CloudApiBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
+        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<ShellWindow>();
+        services.AddSingleton<BillingViewModel>();
+        services.AddTransient<DiningAreaViewModel>();
+        services.AddTransient<OperationsViewModel>();
+        services.AddTransient<ReportsViewModel>();
+        services.AddTransient<LiveViewViewModel>();
+        services.AddTransient<PrinterSettingsViewModel>();
+        services.AddTransient<SettingsViewModel>();
+        services.AddTransient<AppearanceViewModel>();
+        services.AddTransient<InvoiceDesignerViewModel>();
+        services.AddTransient<UpdatesViewModel>();
+
+        services.AddHostedService<EmbeddedServerLauncherHostedService>();
+        services.AddHostedService<ConnectivityMonitorService>();
+        services.AddHostedService<CloudCatalogSyncBackgroundService>();
+        services.AddHostedService<DemoSignInHostedService>();
+    }
+
+    private async Task InitializeLocalDatabaseAsync()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        var dbFactory = _host.Services.GetRequiredService<IDbContextFactory<LocalPosDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync().ConfigureAwait(true);
+        await db.Database.EnsureCreatedAsync().ConfigureAwait(true);
+        await CatalogSchemaMigrator.EnsureDualMenuPricingAsync(db).ConfigureAwait(true);
+        await _host.Services.GetRequiredService<ILocalCatalogRepository>().EnsureSeededAsync().ConfigureAwait(true);
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "TableOrders" (
+                "TableNumber" INTEGER NOT NULL CONSTRAINT "PK_TableOrders" PRIMARY KEY,
+                "PayloadJson" TEXT NOT NULL,
+                "UpdatedAtUtc" TEXT NOT NULL
+            );
+            """).ConfigureAwait(true);
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "CachedProducts" ADD COLUMN "IsAvailable" INTEGER NOT NULL DEFAULT 1;
+                """).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Column already exists on upgraded databases.
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "CompletedBills" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_CompletedBills" PRIMARY KEY,
+                "BillNumber" TEXT NOT NULL,
+                "TokenNumber" TEXT NULL,
+                "PaymentMethod" TEXT NOT NULL,
+                "GrandTotal" REAL NOT NULL,
+                "CompletedAtUtc" TEXT NOT NULL,
+                "PreviewWithGst" TEXT NULL,
+                "PreviewWithoutGst" TEXT NULL,
+                "ReplayJson" TEXT NULL,
+                "SyncedToCloud" INTEGER NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_CompletedBills_BillNumber" ON "CompletedBills" ("BillNumber");
+            """).ConfigureAwait(true);
+
+        await _host.Services.GetRequiredService<DemoActivityStore>()
+            .HydrateFromLocalArchiveAsync(_host.Services.GetRequiredService<ILocalBillArchiveService>())
+            .ConfigureAwait(true);
+    }
+}

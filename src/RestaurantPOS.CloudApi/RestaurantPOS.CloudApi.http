@@ -1,0 +1,6 @@
+@RestaurantPOS.CloudApi_HostAddress = http://localhost:5031
+
+GET {{RestaurantPOS.CloudApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

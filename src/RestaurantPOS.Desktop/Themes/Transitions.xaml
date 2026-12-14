@@ -1,0 +1,103 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <CubicEase x:Key="UiEaseOut" EasingMode="EaseOut" />
+    <CubicEase x:Key="UiEaseInOut" EasingMode="EaseInOut" />
+    <BackEase x:Key="UiEaseBackOut" EasingMode="EaseOut" Amplitude="0.35" />
+
+    <Storyboard x:Key="UiFadeInStoryboard">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1"
+                         Duration="{StaticResource UiDurationMedium}"
+                         EasingFunction="{StaticResource UiEaseOut}" />
+    </Storyboard>
+
+    <Storyboard x:Key="UiPageEnterStoryboard">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1"
+                         Duration="{StaticResource UiDurationMedium}"
+                         EasingFunction="{StaticResource UiEaseOut}" />
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                         From="28" To="0"
+                         Duration="{StaticResource UiDurationSlow}"
+                         EasingFunction="{StaticResource UiEaseOut}" />
+    </Storyboard>
+
+    <Storyboard x:Key="UiCartLineEnterStoryboard">
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1"
+                         Duration="{StaticResource UiDurationMedium}"
+                         EasingFunction="{StaticResource UiEaseOut}" />
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                         From="18" To="0"
+                         Duration="{StaticResource UiDurationMedium}"
+                         EasingFunction="{StaticResource UiEaseBackOut}" />
+    </Storyboard>
+
+    <Storyboard x:Key="UiPaymentSheetEnterStoryboard">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                         From="36" To="0"
+                         Duration="{StaticResource UiDurationSlow}"
+                         EasingFunction="{StaticResource UiEaseBackOut}" />
+        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                         From="0" To="1"
+                         Duration="{StaticResource UiDurationMedium}"
+                         EasingFunction="{StaticResource UiEaseOut}" />
+    </Storyboard>
+
+    <Style x:Key="UiRenderTransformHostStyle" TargetType="FrameworkElement">
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CartLineItemBorderStyle" TargetType="Border">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform X="18" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <EventTrigger RoutedEvent="Loaded">
+                <BeginStoryboard Storyboard="{StaticResource UiCartLineEnterStoryboard}" />
+            </EventTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PaymentScrimStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource OverlayScrimBrush}" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsPaymentPanelOpen}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource UiFadeInStoryboard}" />
+                </DataTrigger.EnterActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PaymentSheetCardStyle" TargetType="Border" BasedOn="{StaticResource PanelCardStyle}">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform Y="36" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsPaymentPanelOpen}" Value="True">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard Storyboard="{StaticResource UiPaymentSheetEnterStoryboard}" />
+                </DataTrigger.EnterActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>
