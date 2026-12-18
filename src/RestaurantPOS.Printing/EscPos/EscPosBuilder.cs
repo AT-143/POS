@@ -1,4 +1,5 @@
 using System.Text;
+using RestaurantPOS.Invoicing.Rendering;
 
 namespace RestaurantPOS.Printing.EscPos;
 
@@ -8,7 +9,7 @@ public sealed class EscPosBuilder
     private readonly int _charsPerLine;
 
     public EscPosBuilder(int paperWidthMm = 80) =>
-        _charsPerLine = paperWidthMm <= 58 ? 32 : 42;
+        _charsPerLine = ThermalPaperLayout.CharsPerLine(paperWidthMm);
 
     public EscPosBuilder Initialize() { _buffer.AddRange(EscPosCommands.Initialize); return this; }
 
@@ -87,8 +88,8 @@ public sealed class EscPosBuilder
 
     public byte[] Build()
     {
+        Feed(5);
         Cut();
-        Feed();
         return _buffer.ToArray();
     }
 }

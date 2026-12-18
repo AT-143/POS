@@ -19,6 +19,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
     private readonly IOperationsBillPreviewBuilder _previewBuilder;
     private readonly DesktopOptions _options;
     private readonly IDesktopLocalSettingsStore _localSettings;
+    private readonly SettingsViewModel _receiptPrinterSettings;
 
     public OperationsViewModel(
         DemoActivityStore demoActivity,
@@ -27,7 +28,8 @@ public sealed partial class OperationsViewModel : ViewModelBase
         ICloudCatalogSyncService catalogSync,
         IOptions<DesktopOptions> options,
         IMenuCatalogExcelService menuExcel,
-        IDesktopLocalSettingsStore localSettings)
+        IDesktopLocalSettingsStore localSettings,
+        SettingsViewModel receiptPrinterSettings)
     {
         RecentBills = demoActivity.RecentBills;
         _previewBuilder = previewBuilder;
@@ -36,6 +38,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
         _options = options.Value;
         _menuExcel = menuExcel;
         _localSettings = localSettings;
+        _receiptPrinterSettings = receiptPrinterSettings;
         _catalog.CatalogChanged += OnCatalogChanged;
         _ = LoadCatalogAsync();
     }
@@ -45,7 +48,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
     public string Title => "Operations";
 
     public string Description =>
-        "Management — menu, categories, and session orders. Changes apply to billing immediately.";
+        "Management — menu, categories, receipt printer, and session orders. Changes apply to billing immediately.";
 
     public string ScreenTitle => CurrentScreen switch
     {
@@ -56,6 +59,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
         OperationsManagementScreen.EditMenuItem => "Edit menu item",
         OperationsManagementScreen.BulkExcel => "Excel import & export",
         OperationsManagementScreen.SessionOrders => "Session orders",
+        OperationsManagementScreen.ReceiptPrinter => "Receipt printer",
         _ => "Management",
     };
 
@@ -70,16 +74,27 @@ public sealed partial class OperationsViewModel : ViewModelBase
         OperationsManagementScreen.SessionOrders => UseCloudCatalog
             ? "Finalized bills in cloud (Neon); menu edits save locally first"
             : "Bills completed this session",
+        OperationsManagementScreen.ReceiptPrinter => "Thermal printer for this counter (saved on this PC)",
         _ => string.Empty,
     };
 
+    public SettingsViewModel ReceiptPrinterSettings => _receiptPrinterSettings;
+
     public bool ShowBackButton => CurrentScreen != OperationsManagementScreen.Hub;
+
+    /// <summary>Add/Edit forms use an in-page hero; hide the duplicate title block in the top bar.</summary>
+    public bool ShowScreenHeaderDetails => CurrentScreen is not OperationsManagementScreen.AddMenuItem
+        and not OperationsManagementScreen.EditMenuItem;
 
     public ObservableCollection<DemoBillSummary> RecentBills { get; }
 
     public ObservableCollection<CategoryItem> Categories { get; } = [];
 
     public ObservableCollection<ProductItem> MenuProducts { get; } = [];
+
+    public ObservableCollection<ProductItem> FilteredMenuProducts { get; } = [];
+
+    public ObservableCollection<MenuCategoryFilterItem> MenuCategoryFilters { get; } = [];
 
     [ObservableProperty]
     private OperationsManagementScreen _currentScreen = OperationsManagementScreen.Hub;
@@ -136,7 +151,24 @@ public sealed partial class OperationsViewModel : ViewModelBase
     private bool _editProductIsAvailable = true;
 
     [ObservableProperty]
-    private string _bulkImportSummary = string.Empty;
+    private string _bulkImportSummary = "No import yet — use Import from Excel after you edit the exported workbook.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportMenuExcelCommand))]
+    private bool _isImportingMenuExcel;
+
+    [ObservableProperty]
+    private string _menuListSearchText = string.Empty;
+
+    [ObservableProperty]
+    private MenuCategoryFilterItem? _selectedMenuCategoryFilter = MenuCategoryFilterItem.All;
+
+    [ObservableProperty]
+    private string _menuListFilterSummary = string.Empty;
+
+    partial void OnMenuListSearchTextChanged(string value) => RefreshMenuListFilter();
+
+    partial void OnSelectedMenuCategoryFilterChanged(MenuCategoryFilterItem? value) => RefreshMenuListFilter();
 
     partial void OnSelectedCategoryForRenameChanged(CategoryItem? value) =>
         EditCategoryName = value?.Name ?? string.Empty;
@@ -146,6 +178,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ScreenTitle));
         OnPropertyChanged(nameof(ScreenSubtitle));
         OnPropertyChanged(nameof(ShowBackButton));
+        OnPropertyChanged(nameof(ShowScreenHeaderDetails));
         StatusMessage = string.Empty;
 
         if (value is OperationsManagementScreen.MenuList
@@ -153,6 +186,11 @@ public sealed partial class OperationsViewModel : ViewModelBase
             or OperationsManagementScreen.AddMenuItem)
         {
             _ = LoadCatalogAsync();
+        }
+
+        if (value is OperationsManagementScreen.ReceiptPrinter)
+        {
+            _receiptPrinterSettings.RefreshInstalledPrinters();
         }
     }
 
@@ -188,6 +226,11 @@ public sealed partial class OperationsViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenBulkExcel() => CurrentScreen = OperationsManagementScreen.BulkExcel;
+
+    [RelayCommand]
+    private void OpenReceiptPrinter() => CurrentScreen = OperationsManagementScreen.ReceiptPrinter;
+
+    public void ShowReceiptPrinterScreen() => CurrentScreen = OperationsManagementScreen.ReceiptPrinter;
 
     [RelayCommand]
     private async Task ExportMenuExcelAsync()
@@ -238,23 +281,20 @@ public sealed partial class OperationsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanImportMenuExcel))]
     private async Task ImportMenuExcelAsync()
     {
-        var dialog = new OpenFileDialog
-        {
-            Filter = "Excel workbook (*.xlsx)|*.xlsx",
-            Title = "Import menu from Excel",
-        };
-
-        if (dialog.ShowDialog() != true)
+        var owner = System.Windows.Application.Current?.MainWindow;
+        var picker = new MenuExcelImportWindow { Owner = owner };
+        if (picker.ShowDialog() != true || string.IsNullOrWhiteSpace(picker.SelectedFilePath))
         {
             return;
         }
 
+        IsImportingMenuExcel = true;
         try
         {
-            var result = await _menuExcel.ImportFromFileAsync(dialog.FileName).ConfigureAwait(true);
+            var result = await _menuExcel.ImportFromFileAsync(picker.SelectedFilePath).ConfigureAwait(true);
             if (UseCloudCatalog)
             {
                 await _catalogSync.ReconcileLocalToCloudAsync(drainPendingFirst: true).ConfigureAwait(true);
@@ -282,8 +322,15 @@ public sealed partial class OperationsViewModel : ViewModelBase
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
+            BulkImportSummary = $"Import failed: {ex.Message}";
+        }
+        finally
+        {
+            IsImportingMenuExcel = false;
         }
     }
+
+    private bool CanImportMenuExcel() => !IsImportingMenuExcel;
 
     [RelayCommand]
     private async Task SaveCategoryRenameAsync()
@@ -583,6 +630,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
         if (existing is not null)
         {
             MenuProducts.Remove(existing);
+            RefreshMenuListFilter();
         }
 
         StatusMessage = $"Removed “{product.Name}”.";
@@ -622,6 +670,9 @@ public sealed partial class OperationsViewModel : ViewModelBase
             {
                 MenuProducts.Add(product);
             }
+
+            RebuildMenuCategoryFilters();
+            RefreshMenuListFilter();
 
             if (SelectedCategoryForRename is null || Categories.All(category => category.Id != SelectedCategoryForRename.Id))
             {
@@ -724,5 +775,60 @@ public sealed partial class OperationsViewModel : ViewModelBase
             && decimal.TryParse(takeawayText.Trim(), out takeawayPrice)
             && dinePrice >= 0
             && takeawayPrice >= 0;
+    }
+
+    private void RebuildMenuCategoryFilters()
+    {
+        var previousCategoryId = SelectedMenuCategoryFilter?.CategoryId;
+        MenuCategoryFilters.Clear();
+        MenuCategoryFilters.Add(MenuCategoryFilterItem.All);
+        foreach (var category in Categories)
+        {
+            MenuCategoryFilters.Add(MenuCategoryFilterItem.FromCategory(category));
+        }
+
+        SelectedMenuCategoryFilter = previousCategoryId is Guid id
+            ? MenuCategoryFilters.FirstOrDefault(filter => filter.CategoryId == id) ?? MenuCategoryFilterItem.All
+            : MenuCategoryFilterItem.All;
+    }
+
+    private void RefreshMenuListFilter()
+    {
+        var query = MenuListSearchText.Trim();
+        var categoryId = SelectedMenuCategoryFilter?.CategoryId;
+
+        FilteredMenuProducts.Clear();
+        foreach (var product in MenuProducts)
+        {
+            if (categoryId is Guid id && product.CategoryId != id)
+            {
+                continue;
+            }
+
+            if (query.Length > 0 && !MatchesMenuListSearch(product, query))
+            {
+                continue;
+            }
+
+            FilteredMenuProducts.Add(product);
+        }
+
+        var total = MenuProducts.Count;
+        var shown = FilteredMenuProducts.Count;
+        MenuListFilterSummary = total == shown
+            ? $"{shown} item{(shown == 1 ? "" : "s")}"
+            : $"Showing {shown} of {total}";
+    }
+
+    private static bool MatchesMenuListSearch(ProductItem product, string query) =>
+        product.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || product.CategoryName.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || (product.Sku?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+
+    [RelayCommand]
+    private void ClearMenuListFilters()
+    {
+        MenuListSearchText = string.Empty;
+        SelectedMenuCategoryFilter = MenuCategoryFilterItem.All;
     }
 }

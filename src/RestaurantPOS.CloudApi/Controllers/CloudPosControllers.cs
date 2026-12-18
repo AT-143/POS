@@ -150,22 +150,22 @@ public sealed class CloudProductsController(IBranchCrudService<Product> service,
             }
         }
 
+        var productId = request.Id is Guid requestedId && requestedId != Guid.Empty
+            ? requestedId
+            : Guid.NewGuid();
         var product = new Product
         {
+            Id = productId,
             CategoryId = request.CategoryId,
             TaxClassificationId = taxClassificationId,
             Name = request.Name,
-            Sku = request.Sku,
+            Sku = ProductSkuRules.Resolve(request.Sku, productId),
             HsnSac = request.HsnSac,
             BasePrice = takeaway,
             DineInBasePrice = dineIn,
             TakeawayBasePrice = takeaway,
             IsActive = true,
         };
-        if (request.Id is Guid productId && productId != Guid.Empty)
-        {
-            product.Id = productId;
-        }
 
         var entity = await service.CreateAsync(product, cancellationToken).ConfigureAwait(false);
 
@@ -185,7 +185,7 @@ public sealed class CloudProductsController(IBranchCrudService<Product> service,
             product.CategoryId = request.CategoryId;
             product.TaxClassificationId = request.TaxClassificationId;
             product.Name = request.Name;
-            product.Sku = request.Sku;
+            product.Sku = ProductSkuRules.Resolve(request.Sku, id);
             product.BasePrice = takeaway;
             product.DineInBasePrice = dineIn;
             product.TakeawayBasePrice = takeaway;
@@ -244,6 +244,7 @@ public sealed class CloudBillsController(
             return new BillSummaryDto(
                 bill.Id,
                 bill.BillNumber,
+                bill.TokenNumber,
                 bill.GrandTotal,
                 payment?.Method.ToString() ?? "Unknown",
                 bill.FinalizedAtUtc);

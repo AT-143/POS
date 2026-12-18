@@ -9,4 +9,5 @@ public enum OperationsManagementScreen
     EditMenuItem,
     BulkExcel,
     SessionOrders,
+    ReceiptPrinter,
 }

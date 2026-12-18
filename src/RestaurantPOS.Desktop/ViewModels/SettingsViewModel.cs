@@ -87,6 +87,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public ObservableCollection<string> InstalledPrinters { get; } = [];
 
+    public void RefreshInstalledPrinters()
+    {
+        InstalledPrinters.Clear();
+        foreach (var printer in ThermalPrinterDiscovery.OrderForPicker(_thermalPrint.ListInstalledPrinters()))
+        {
+            InstalledPrinters.Add(printer);
+        }
+    }
+
     public IReadOnlyList<int> PaperWidthOptions { get; } = [58, 80];
 
     [ObservableProperty]
@@ -152,9 +161,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
 
         var sample = """
-                     **Chittibabu**
-                         Kodi Pulav
-            ------------------------------------------
+                         **Chittibabu Kodi Pulav**
+                    **Samarlakota, Andhra Pradesh**
+            ------------------------------------------------
             Date: 09-12-26 19:54
             Order Type: Dine In
             Bill No.: 1

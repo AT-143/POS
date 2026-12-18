@@ -105,7 +105,7 @@ public partial class PrintPreviewWindow : Window
         var document = ReceiptMarkup.BuildFlowDocumentForPrint(_markedUpBody, _paperWidthMm);
         var thermalWidth = ThermalReceiptLayout.PageWidthPixels(_paperWidthMm);
         document.PageWidth = thermalWidth;
-        document.ColumnWidth = thermalWidth - 12;
+        document.ColumnWidth = thermalWidth - 6;
 
         var lineCount = _markedUpBody.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
         document.PageHeight = ThermalReceiptLayout.PageHeightForLineCount(lineCount);

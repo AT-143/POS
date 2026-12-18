@@ -71,6 +71,7 @@ public sealed class BillFinalizationService(
             BillNumber = request.BillNumber,
         };
 
+        bill.TokenNumber = string.IsNullOrWhiteSpace(request.TokenNumber) ? null : request.TokenNumber.Trim();
         bill.Subtotal = snapshot.SubtotalBeforeDiscount;
         bill.DiscountTotal = snapshot.DiscountTotal;
         bill.TaxTotal = snapshot.TaxTotal;

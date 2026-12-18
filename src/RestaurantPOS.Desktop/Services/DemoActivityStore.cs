@@ -37,7 +37,7 @@ public sealed class DemoActivityStore
         var cloudBills = await billing.ListRecentBillsAsync(100, cancellationToken).ConfigureAwait(false);
         ReplaceSessionBills(cloudBills.Select(bill => new DemoBillSummary(
             bill.BillNumber,
-            null,
+            bill.TokenNumber,
             bill.PaymentMethod,
             bill.GrandTotal,
             bill.FinalizedAtUtc ?? DateTimeOffset.UtcNow)));
@@ -63,6 +63,7 @@ public sealed class DemoActivityStore
             {
                 merged[bill.BillNumber] = existing with
                 {
+                    TokenNumber = bill.TokenNumber ?? existing.TokenNumber,
                     PaymentMethod = bill.PaymentMethod,
                     GrandTotal = bill.GrandTotal,
                     CompletedAtUtc = bill.FinalizedAtUtc ?? existing.CompletedAtUtc,
@@ -72,7 +73,7 @@ public sealed class DemoActivityStore
             {
                 merged[bill.BillNumber] = new DemoBillSummary(
                     bill.BillNumber,
-                    null,
+                    bill.TokenNumber,
                     bill.PaymentMethod,
                     bill.GrandTotal,
                     bill.FinalizedAtUtc ?? DateTimeOffset.UtcNow);

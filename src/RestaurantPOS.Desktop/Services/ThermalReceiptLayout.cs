@@ -1,8 +1,10 @@
+using RestaurantPOS.Invoicing.Rendering;
+
 namespace RestaurantPOS.Desktop.Services;
 
 public static class ThermalReceiptLayout
 {
-    public static int ColumnChars(int paperWidthMm) => paperWidthMm <= 58 ? 32 : 42;
+    public static int ColumnChars(int paperWidthMm) => ThermalPaperLayout.CharsPerLine(paperWidthMm);
 
     /// <summary>FlowDocument page width in device pixels (96 DPI).</summary>
     public static double PageWidthPixels(int paperWidthMm) =>

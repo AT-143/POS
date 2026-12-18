@@ -2,18 +2,29 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:RestaurantPOS.Desktop.ViewModels"
+             xmlns:views="clr-namespace:RestaurantPOS.Desktop.Views"
              Background="Transparent"
              VerticalAlignment="Stretch"
              HorizontalAlignment="Stretch">
     <DockPanel Margin="20" LastChildFill="True">
-        <Border DockPanel.Dock="Top" Style="{StaticResource PanelCardStyle}" Margin="0,0,0,16" Padding="16">
+        <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,12">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource PanelCardStyle}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
+                            <Setter Property="Margin" Value="0,0,0,8" />
+                            <Setter Property="Padding" Value="12,10" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Content="← Back" Margin="0,0,12,0" MinHeight="36" Padding="12,6"
-                        Command="{Binding OpenHubCommand}">
+                        Command="{Binding OpenHubCommand}" VerticalAlignment="Top">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -26,16 +37,56 @@
                     </Button.Style>
                 </Button>
                 <StackPanel Grid.Column="1">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
                     <TextBlock Text="{Binding ScreenTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4" />
                     <TextBlock Text="{Binding ScreenSubtitle}" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextMutedBrush}" FontSize="13" />
-                    <TextBlock Text="{Binding StatusMessage}" Margin="0,8,0,0" FontSize="12"
-                               Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
                 </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12"
+                           Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Margin="0,0,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" Margin="0,8,0,0" FontSize="12"
+                           Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
         </Border>
 
-        <Grid>
+        <Grid VerticalAlignment="Stretch">
         <!-- Hub -->
         <Border Style="{StaticResource PanelCardStyle}"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=Hub}">
@@ -78,6 +129,13 @@
                             <TextBlock Text="Bills paid this session" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Button>
+                    <Button Margin="6" MinHeight="88" Command="{Binding OpenReceiptPrinterCommand}"
+                            Style="{StaticResource NavButtonStyle}" HorizontalContentAlignment="Left">
+                        <StackPanel>
+                            <TextBlock Text="Receipt printer" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="TVS / thermal on this PC" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Button>
                 </UniformGrid>
             </StackPanel>
         </Border>
@@ -86,20 +144,78 @@
         <Border Style="{StaticResource PanelCardStyle}"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=MenuList}">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                     <TextBlock Text="Items on this terminal" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
                     <Button Content="Sync to Neon" Margin="16,0,0,0" MinHeight="36" Padding="14,6"
                             Style="{StaticResource NavButtonStyle}"
                             Command="{Binding SyncMenuToNeonCommand}" />
                 </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ListView ItemsSource="{Binding MenuProducts}" BorderThickness="0" Background="Transparent">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="200" />
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Style="{StaticResource SearchTextBoxStyle}"
+                             Tag="Search by name, SKU, or category"
+                             Text="{Binding MenuListSearchText, UpdateSourceTrigger=PropertyChanged}" MinHeight="40" />
+                    <ComboBox Grid.Column="1" Margin="8,0,0,0" MinHeight="40"
+                              ItemsSource="{Binding MenuCategoryFilters}"
+                              SelectedItem="{Binding SelectedMenuCategoryFilter}"
+                              DisplayMemberPath="Name" />
+                    <Button Grid.Column="2" Content="Clear" MinHeight="40" MinWidth="72" Margin="8,0,0,0"
+                            Style="{StaticResource NavButtonStyle}" Command="{Binding ClearMenuListFiltersCommand}" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}" Text="{Binding MenuListFilterSummary}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ListView ItemsSource="{Binding FilteredMenuProducts}" BorderThickness="0" Background="Transparent"
+                              VirtualizingPanel.IsVirtualizing="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                                <Setter Property="MinHeight" Value="48" />
+                                <Setter Property="Padding" Value="4,8" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="Item" Width="160" DisplayMemberBinding="{Binding Name}" />
-                                <GridViewColumn Header="Category" Width="100" DisplayMemberBinding="{Binding CategoryName}" />
-                                <GridViewColumn Header="Dine-in" Width="80" DisplayMemberBinding="{Binding DineInUnitPrice, StringFormat={}{0:C}}" />
-                                <GridViewColumn Header="Takeaway" Width="80" DisplayMemberBinding="{Binding TakeawayUnitPrice, StringFormat={}{0:C}}" />
+                                <GridViewColumn Header="Item" Width="300">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" MaxWidth="292"
+                                                       FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center" Padding="0,2,12,2" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Category" Width="108">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding CategoryName}" TextWrapping="Wrap" MaxWidth="100"
+                                                       FontSize="12.5" VerticalAlignment="Center" Padding="0,2,8,2"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Dine-in" Width="88">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DineInUnitPrice, StringFormat={}{0:C}}"
+                                                       FontSize="13" VerticalAlignment="Center" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Takeaway" Width="88">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding TakeawayUnitPrice, StringFormat={}{0:C}}"
+                                                       FontSize="13" VerticalAlignment="Center" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
                                 <GridViewColumn Header="On menu" Width="88">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
@@ -109,18 +225,25 @@
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
                                 </GridViewColumn>
-                                <GridViewColumn Header="" Width="130">
+                                <GridViewColumn Header="" Width="92">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
-                                                <Button Content="Edit" MinHeight="32" Padding="10,4" Margin="0,0,6,0"
-                                                        Style="{StaticResource NavButtonStyle}"
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button ToolTip="Edit item"
+                                                        Style="{StaticResource MenuListIconButtonStyle}"
                                                         Command="{Binding DataContext.OpenEditMenuItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
-                                                <Button Content="Delete" MinHeight="32" Padding="10,4"
-                                                        Style="{StaticResource NavButtonStyle}"
+                                                        CommandParameter="{Binding}">
+                                                    <Path Style="{StaticResource CartToolbarPathStyle}"
+                                                          Data="M4,18 V22 H8 L18.5,11.5 L14.5,7.5 Z M20.3,6.7 A1,1 0 0 0 20.3,5.3 L18.7,3.7 A1,1 0 0 0 17.3,3.7 L15.9,5.1 L19.9,9.1 Z" />
+                                                </Button>
+                                                <Button ToolTip="Delete item" Margin="0"
+                                                        Style="{StaticResource MenuListIconButtonStyle}"
                                                         Command="{Binding DataContext.DeleteMenuItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
+                                                        CommandParameter="{Binding}">
+                                                    <Path Style="{StaticResource CartToolbarPathStyle}"
+                                                          Stroke="{DynamicResource DangerBrush}"
+                                                          Data="M9,4 H15 L16,6 H20 V8 H4 V6 H8 Z M8,9 V18 A2,2 0 0 0 10,20 H14 A2,2 0 0 0 16,18 V9" />
+                                                </Button>
                                             </StackPanel>
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
@@ -176,29 +299,75 @@
         </Border>
 
         <!-- Add menu item -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=AddMenuItem}">
-            <StackPanel MaxWidth="420" HorizontalAlignment="Left">
-                <TextBlock Text="Category" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryForProduct}"
-                          DisplayMemberPath="Name" MinHeight="44" Margin="0,0,0,14" />
-                <TextBlock Text="Item name" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding NewProductName, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Tag="Dish name" Margin="0,0,0,14" />
-                <TextBlock Text="SKU (optional)" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding NewProductSku, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Tag="SKU-01" Margin="0,0,0,14" />
-                <TextBlock Text="Dine-in price" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding NewProductDinePriceText, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Tag="0.00" Margin="0,0,0,14" />
-                <TextBlock Text="Takeaway price" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding NewProductTakeawayPriceText, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Tag="0.00" Margin="0,0,0,20" />
-                <CheckBox Content="Show on billing menu" IsChecked="True" IsEnabled="False" Margin="0,0,0,8"
-                          ToolTip="New items are visible by default. Turn off in Edit after saving." />
-                <Button Content="Save menu item" MinHeight="48" Style="{StaticResource AccentButtonStyle}"
-                        Command="{Binding SaveMenuItemCommand}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          VerticalAlignment="Stretch">
+            <StackPanel MaxWidth="560" HorizontalAlignment="Left" Margin="0,0,8,24">
+                <Border Background="{DynamicResource AccentMutedBrush}" CornerRadius="14" Padding="18,16" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="NEW DISH" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                        <TextBlock Text="Add to billing menu" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="Prices sync to this terminal first, then Neon when cloud sync runs."
+                                   TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Details" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,14" />
+                        <TextBlock Text="Category" Style="{StaticResource FormFieldLabelStyle}" />
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryForProduct}"
+                                  DisplayMemberPath="Name" Style="{StaticResource FormComboBoxStyle}" Margin="0,0,0,14" />
+                        <TextBlock Text="Item name" Style="{StaticResource FormFieldLabelStyle}" />
+                        <TextBox Text="{Binding NewProductName, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource SearchTextBoxStyle}" Tag="Dish name" Margin="0,0,0,14" />
+                        <TextBlock Text="SKU (optional)" Style="{StaticResource FormFieldLabelStyle}" />
+                        <TextBlock Text="Leave blank to auto-assign (e.g. ITM-A1B2C3D4E5)."
+                                   FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,-4,0,6" />
+                        <TextBox Text="{Binding NewProductSku, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource SearchTextBoxStyle}" Tag="Custom SKU" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Pricing" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,14" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Dine-in (₹)" Style="{StaticResource FormFieldLabelStyle}" />
+                                <TextBox Text="{Binding NewProductDinePriceText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource SearchTextBoxStyle}" Tag="0.00" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Takeaway (₹)" Style="{StaticResource FormFieldLabelStyle}" />
+                                <TextBox Text="{Binding NewProductTakeawayPriceText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource SearchTextBoxStyle}" Tag="0.00" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="Visibility" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,8" />
+                        <CheckBox Content="Show on billing menu" IsChecked="True" IsEnabled="False" FontSize="14"
+                                  ToolTip="New items are visible by default. Turn off in Edit after saving." />
+                    </StackPanel>
+                </Border>
+
+                <Button Content="Save menu item" MinHeight="52" Style="{StaticResource AccentButtonStyle}"
+                        FontSize="15" Command="{Binding SaveMenuItemCommand}" />
             </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- Excel bulk -->
@@ -210,9 +379,46 @@
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                     <Button Content="Export to Excel…" MinHeight="48" MinWidth="180" Margin="0,0,10,0"
                             Style="{StaticResource AccentButtonStyle}" Command="{Binding ExportMenuExcelCommand}" />
-                    <Button Content="Import from Excel…" MinHeight="48" MinWidth="180"
-                            Style="{StaticResource NavButtonStyle}" HorizontalContentAlignment="Center"
-                            Command="{Binding ImportMenuExcelCommand}" />
+                    <Button MinHeight="48" MinWidth="200" HorizontalContentAlignment="Center"
+                            Command="{Binding ImportMenuExcelCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                <Setter Property="IsEnabled" Value="True" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsImportingMenuExcel}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <ProgressBar Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
+                                           VerticalAlignment="Center">
+                                <ProgressBar.Style>
+                                    <Style TargetType="ProgressBar">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsImportingMenuExcel}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ProgressBar.Style>
+                            </ProgressBar>
+                            <TextBlock VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Import from Excel…" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsImportingMenuExcel}" Value="True">
+                                                <Setter Property="Text" Value="Importing…" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
                 <TextBlock Text="Last import" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <Border Padding="12" CornerRadius="8" Background="{DynamicResource SurfaceElevatedBrush}"
@@ -224,30 +430,92 @@
         </Border>
 
         <!-- Edit menu item -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=EditMenuItem}">
-            <StackPanel MaxWidth="420" HorizontalAlignment="Left">
-                <TextBlock Text="Category" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding EditProductCategory}"
-                          DisplayMemberPath="Name" MinHeight="44" Margin="0,0,0,14" />
-                <TextBlock Text="Item name" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding EditProductName, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Margin="0,0,0,14" />
-                <TextBlock Text="SKU (optional)" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding EditProductSku, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Margin="0,0,0,14" />
-                <TextBlock Text="Dine-in price" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding EditProductDinePriceText, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Margin="0,0,0,14" />
-                <TextBlock Text="Takeaway price" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBox Text="{Binding EditProductTakeawayPriceText, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource SearchTextBoxStyle}" Margin="0,0,0,14" />
-                <CheckBox Content="Show on billing menu" IsChecked="{Binding EditProductIsAvailable}" Margin="0,0,0,20" />
-                <Button Content="Save changes" MinHeight="48" Style="{StaticResource AccentButtonStyle}"
-                        Command="{Binding SaveProductEditsCommand}" Margin="0,0,0,10" />
-                <Button Content="Delete item" MinHeight="44" Style="{StaticResource NavButtonStyle}"
-                        HorizontalContentAlignment="Center" Command="{Binding DeleteEditingMenuItemCommand}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          VerticalAlignment="Stretch">
+            <StackPanel MaxWidth="560" HorizontalAlignment="Left" Margin="0,0,8,24">
+                <Border Background="{DynamicResource AccentMutedBrush}" CornerRadius="14" Padding="18,16" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="EDITING" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding EditProductName, FallbackValue=Menu item}"
+                                   FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="26"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Changes apply on this counter and sync to Neon with your menu."
+                                   TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Details" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,14" />
+                        <TextBlock Text="Category" Style="{StaticResource FormFieldLabelStyle}" />
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding EditProductCategory}"
+                                  DisplayMemberPath="Name" Style="{StaticResource FormComboBoxStyle}" Margin="0,0,0,14" />
+                        <TextBlock Text="Item name" Style="{StaticResource FormFieldLabelStyle}" />
+                        <TextBox Text="{Binding EditProductName, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource SearchTextBoxStyle}" Margin="0,0,0,14" />
+                        <TextBlock Text="SKU (optional)" Style="{StaticResource FormFieldLabelStyle}" />
+                        <TextBlock Text="Leave blank to keep or assign a system SKU."
+                                   FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,-4,0,6" />
+                        <TextBox Text="{Binding EditProductSku, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource SearchTextBoxStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Pricing" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,14" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Dine-in (₹)" Style="{StaticResource FormFieldLabelStyle}" />
+                                <TextBox Text="{Binding EditProductDinePriceText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource SearchTextBoxStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Takeaway (₹)" Style="{StaticResource FormFieldLabelStyle}" />
+                                <TextBox Text="{Binding EditProductTakeawayPriceText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource SearchTextBoxStyle}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource OperationsFormSectionStyle}" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="Visibility" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,8" />
+                        <TextBlock Text="Hidden items stay in the menu list but won’t appear on the billing screen."
+                                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10" />
+                        <CheckBox Content="Show on billing menu" IsChecked="{Binding EditProductIsAvailable}" FontSize="14" />
+                    </StackPanel>
+                </Border>
+
+                <Button Content="Save changes" MinHeight="52" Style="{StaticResource AccentButtonStyle}"
+                        FontSize="15" Command="{Binding SaveProductEditsCommand}" Margin="0,0,0,10" />
+                <Button Style="{StaticResource DangerOutlineButtonStyle}" HorizontalContentAlignment="Center"
+                        Command="{Binding DeleteEditingMenuItemCommand}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Path Style="{StaticResource CartToolbarPathStyle}" Stroke="{DynamicResource DangerBrush}"
+                              Data="M9,4 H15 L16,6 H20 V8 H4 V6 H8 Z M8,9 V18 A2,2 0 0 0 10,20 H14 A2,2 0 0 0 16,18 V9" />
+                        <TextBlock Text="Remove from menu" Margin="10,0,0,0" VerticalAlignment="Center"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Receipt printer -->
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
+                Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=ReceiptPrinter}">
+            <views:ReceiptPrinterView DataContext="{Binding ReceiptPrinterSettings}" />
         </Border>
 
         <!-- Session orders -->

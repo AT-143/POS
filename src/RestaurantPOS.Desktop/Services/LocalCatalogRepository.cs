@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using RestaurantPOS.Contracts.Catalog;
 using RestaurantPOS.Desktop.Configuration;
 using RestaurantPOS.Desktop.Models;
 using RestaurantPOS.Desktop.Persistence;
@@ -293,12 +294,13 @@ public sealed class LocalCatalogRepository(
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("Category not found.");
 
+        var productId = Guid.NewGuid();
         var record = new CachedProductRecord
         {
-            Id = Guid.NewGuid(),
+            Id = productId,
             CategoryId = categoryId,
             Name = trimmedName,
-            Sku = string.IsNullOrWhiteSpace(sku) ? null : sku.Trim(),
+            Sku = ProductSkuRules.Resolve(sku, productId),
             UnitPrice = takeawayUnitPrice,
             DineInUnitPrice = dineInUnitPrice,
             TakeawayUnitPrice = takeawayUnitPrice,
@@ -349,7 +351,7 @@ public sealed class LocalCatalogRepository(
         record.CategoryId = categoryId;
         record.CategoryName = category.Name;
         record.Name = trimmedName;
-        record.Sku = string.IsNullOrWhiteSpace(sku) ? null : sku.Trim();
+        record.Sku = ProductSkuRules.Resolve(sku, productId);
         record.DineInUnitPrice = dineInUnitPrice;
         record.TakeawayUnitPrice = takeawayUnitPrice;
         record.UnitPrice = takeawayUnitPrice;
@@ -473,13 +475,14 @@ public sealed class LocalCatalogRepository(
 
             if (existing is null)
             {
+                var newProductId = Guid.NewGuid();
                 var created = new CachedProductRecord
                 {
-                    Id = Guid.NewGuid(),
+                    Id = newProductId,
                     CategoryId = category.Id,
                     CategoryName = category.Name,
                     Name = itemName,
-                    Sku = string.IsNullOrWhiteSpace(row.Sku) ? null : row.Sku.Trim(),
+                    Sku = ProductSkuRules.Resolve(row.Sku, newProductId),
                     UnitPrice = takeawayPrice,
                     DineInUnitPrice = dinePrice,
                     TakeawayUnitPrice = takeawayPrice,
@@ -494,7 +497,7 @@ public sealed class LocalCatalogRepository(
             existing.CategoryId = category.Id;
             existing.CategoryName = category.Name;
             existing.Name = itemName;
-            existing.Sku = string.IsNullOrWhiteSpace(row.Sku) ? null : row.Sku.Trim();
+            existing.Sku = ProductSkuRules.Resolve(row.Sku, existing.Id);
             existing.DineInUnitPrice = dinePrice;
             existing.TakeawayUnitPrice = takeawayPrice;
             existing.UnitPrice = takeawayPrice;

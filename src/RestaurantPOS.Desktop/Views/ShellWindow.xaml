@@ -69,18 +69,6 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="Receipt printer" Command="{Binding NavigateCommand}" CommandParameter="printer">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CurrentRoute}" Value="printer">
-                                        <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
                     <Button Content="Appearance" Command="{Binding NavigateCommand}" CommandParameter="appearance">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">

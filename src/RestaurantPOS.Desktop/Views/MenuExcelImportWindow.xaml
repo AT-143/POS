@@ -1,0 +1,85 @@
+<Window x:Class="RestaurantPOS.Desktop.Views.MenuExcelImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Import menu from Excel"
+        Width="520" Height="380" MinWidth="460" MinHeight="340"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Icon="pack://application:,,,/Assets/Branding/chittibabu.ico"
+        Background="{DynamicResource BgPrimaryBrush}">
+    <Window.Resources>
+        <Style x:Key="DialogFooterButtonStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MinWidth" Value="108" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="20,12" />
+        </Style>
+        <Style x:Key="DialogPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="MinWidth" Value="120" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="24,12" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="DialogBrowseButtonStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="22,20,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{DynamicResource AccentMutedBrush}" CornerRadius="14" Padding="18,16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="EXCEL IMPORT" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                <TextBlock Text="Import menu from Excel"
+                           FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           Text="Use the menu export template (.xlsx). Changes apply on this terminal first, then sync to Neon." />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource OperationsFormSectionStyle}" Margin="0,0,0,16" VerticalAlignment="Top">
+            <StackPanel>
+                <TextBlock Text="Workbook" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,14"
+                           Text="ItemId updates existing dishes; leave ItemId blank for new rows. Empty SKU is auto-assigned (ITM-…)." />
+
+                <TextBlock Text="Selected file" Style="{StaticResource FormFieldLabelStyle}" />
+                <Border MinHeight="52" CornerRadius="10" Padding="14,12"
+                        Background="{DynamicResource BgCardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="2">
+                    <TextBlock x:Name="FilePathDisplay" Text="No file selected yet"
+                               VerticalAlignment="Center" FontSize="14"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               ToolTipService.ShowOnDisabled="True" />
+                </Border>
+
+                <Button Content="Browse for .xlsx file…" Style="{StaticResource DialogBrowseButtonStyle}"
+                        Click="OnBrowseClick" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ImportButton" Content="Import" Style="{StaticResource DialogPrimaryButtonStyle}"
+                        Click="OnImportClick" IsEnabled="False" />
+                <Button Content="Cancel" Style="{StaticResource DialogFooterButtonStyle}" IsCancel="True" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

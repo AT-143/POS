@@ -25,12 +25,12 @@ public static class BranchDbSeed
             await dbContext.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (await dbContext.Categories.AnyAsync(cancellationToken).ConfigureAwait(false))
+        if (await dbContext.TaxClassifications.AnyAsync(cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        logger.LogInformation("Seeding branch development data.");
+        logger.LogInformation("Seeding branch defaults (tax, GST, printers); menu is empty until you add items.");
 
         var tax = new TaxClassification
         {
@@ -45,39 +45,6 @@ public static class BranchDbSeed
             DefaultHsnSac = "996331",
             SupplyCategory = GstSupplyCategory.Taxable,
             IsInclusive = false,
-        };
-
-        var category = new Category
-        {
-            Id = SeedIds.CategoryId,
-            OrganizationId = SeedIds.OrganizationId,
-            BranchId = SeedIds.BranchId,
-            Name = "Mains",
-            SortOrder = 1,
-        };
-
-        var product = new Product
-        {
-            Id = SeedIds.ProductId,
-            OrganizationId = SeedIds.OrganizationId,
-            BranchId = SeedIds.BranchId,
-            CategoryId = category.Id,
-            TaxClassificationId = tax.Id,
-            Name = "Masala Dosa",
-            Sku = "DOSA-001",
-            HsnSac = "996331",
-            BasePrice = 120m,
-            DineInBasePrice = 130m,
-            TakeawayBasePrice = 120m,
-            UnitCost = 45m,
-        };
-
-        var table = new DiningTable
-        {
-            OrganizationId = SeedIds.OrganizationId,
-            BranchId = SeedIds.BranchId,
-            Name = "T1",
-            Capacity = 4,
         };
 
         var gstSettings = new BranchGstSettings
@@ -116,9 +83,44 @@ public static class BranchDbSeed
         });
 
         dbContext.TaxClassifications.Add(tax);
-        dbContext.Categories.Add(category);
-        dbContext.Products.Add(product);
-        dbContext.DiningTables.Add(table);
+
+        Category? demoCategory = null;
+        if (IsSqlite(dbContext))
+        {
+            demoCategory = new Category
+            {
+                Id = SeedIds.CategoryId,
+                OrganizationId = SeedIds.OrganizationId,
+                BranchId = SeedIds.BranchId,
+                Name = "Mains",
+                SortOrder = 1,
+            };
+
+            dbContext.Categories.Add(demoCategory);
+            dbContext.Products.Add(new Product
+            {
+                Id = SeedIds.ProductId,
+                OrganizationId = SeedIds.OrganizationId,
+                BranchId = SeedIds.BranchId,
+                CategoryId = demoCategory.Id,
+                TaxClassificationId = tax.Id,
+                Name = "Masala Dosa",
+                Sku = "DOSA-001",
+                HsnSac = "996331",
+                BasePrice = 120m,
+                DineInBasePrice = 130m,
+                TakeawayBasePrice = 120m,
+                UnitCost = 45m,
+            });
+            dbContext.DiningTables.Add(new DiningTable
+            {
+                OrganizationId = SeedIds.OrganizationId,
+                BranchId = SeedIds.BranchId,
+                Name = "T1",
+                Capacity = 4,
+            });
+        }
+
         var kitchenPrinterId = Guid.NewGuid();
         var billingPrinterId = Guid.NewGuid();
         var mainKitchenId = Guid.NewGuid();
@@ -171,7 +173,10 @@ public static class BranchDbSeed
         };
 
         kitchenPrinter.KitchenStationId = mainKitchenId;
-        category.KitchenStationId = mainKitchenId;
+        if (demoCategory is not null)
+        {
+            demoCategory.KitchenStationId = mainKitchenId;
+        }
 
         dbContext.BranchGstSettings.Add(gstSettings);
         dbContext.InvoiceTemplates.Add(invoiceTemplate);

@@ -49,6 +49,7 @@ public sealed record UpdateProductRequest(
 public sealed record BillSummaryDto(
     Guid Id,
     string BillNumber,
+    string? TokenNumber,
     decimal GrandTotal,
     string PaymentMethod,
     DateTimeOffset? FinalizedAtUtc);

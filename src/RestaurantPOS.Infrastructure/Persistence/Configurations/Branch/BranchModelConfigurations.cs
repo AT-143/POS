@@ -103,6 +103,7 @@ internal sealed class BillConfiguration : IEntityTypeConfiguration<Bill>
     {
         builder.ConfigureBranchScopedEntity();
         builder.Property(entity => entity.BillNumber).HasMaxLength(50).IsRequired();
+        builder.Property(entity => entity.TokenNumber).HasMaxLength(20);
         builder.Property(entity => entity.Subtotal).AsMoney();
         builder.Property(entity => entity.DiscountTotal).AsMoney();
         builder.Property(entity => entity.TaxTotal).AsMoney();

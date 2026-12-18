@@ -7,6 +7,9 @@ public sealed class Bill : BranchScopedEntity
 {
     public string BillNumber { get; set; } = string.Empty;
 
+    /// <summary>Daily counter token (e.g. T001); not unique — <see cref="BillNumber"/> is the bill identity.</summary>
+    public string? TokenNumber { get; set; }
+
     public bool IsFinalized { get; set; }
 
     public BillStatus Status { get; set; } = BillStatus.Draft;

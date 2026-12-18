@@ -38,7 +38,7 @@ public static class ThermalRestaurantBillPreviewBuilder
 
     public static string Build(Request request)
     {
-        var width = request.PaperWidthMm <= 58 ? 32 : 42;
+        var width = ThermalPaperLayout.CharsPerLine(request.PaperWidthMm);
         var snapshot = request.TaxSnapshot;
         var lines = new List<string>();
 
@@ -67,10 +67,10 @@ public static class ThermalRestaurantBillPreviewBuilder
         }
 
         lines.Add(Rule(width));
-        lines.Add(FormatColumns("Item", "Qty.", "Price", "Amount", width));
+        lines.Add(FormatColumnHeader(width));
         foreach (var line in snapshot.Lines)
         {
-            lines.Add(FormatItemRow(line.ProductName, line.Quantity, line.UnitPrice, line.LineTotal, width));
+            lines.AddRange(FormatItemRows(line.ProductName, line.Quantity, line.UnitPrice, line.LineTotal, width));
         }
 
         lines.Add(Rule(width));
@@ -107,6 +107,8 @@ public static class ThermalRestaurantBillPreviewBuilder
         {
             lines.Add(Center($"**{request.FooterText.Trim()}**", width));
         }
+
+        lines.Add(string.Empty);
 
         return string.Join(Environment.NewLine, lines);
     }
@@ -164,25 +166,99 @@ public static class ThermalRestaurantBillPreviewBuilder
 
     private static string Rule(int width) => new('-', width);
 
-    private static string FormatColumns(string col1, string col2, string col3, string col4, int width)
+    private static string FormatColumnHeader(int width)
     {
-        if (width <= 32)
-        {
-            return $"{Truncate(col1, 12),-12}{col2,4}{col3,7}{col4,8}";
-        }
+        var numbers = width <= 32
+            ? $"{FormatHeaderCell("Qty.", 3)}{FormatHeaderCell("Price", 8)}{FormatHeaderCell("Amt", 9)}"
+            : $"{FormatHeaderCell("Qty.", 4)}{FormatHeaderCell("Price", 10)}{FormatHeaderCell("Amount", 12)}";
 
-        return $"{Truncate(col1, 16),-16}{col2,5}{col3,9}{col4,11}";
+        return PadLabelAndNumbers("Item", numbers, width);
     }
 
-    private static string FormatItemRow(string name, decimal qty, decimal price, decimal amount, int width)
+    private static string FormatHeaderCell(string label, int width) =>
+        label.Length >= width ? label[..width] : label.PadLeft(width);
+
+    private static IEnumerable<string> FormatItemRows(string name, decimal qty, decimal price, decimal amount, int width)
     {
-        var qtyText = FormatQuantity(qty);
-        if (width <= 32)
+        var itemName = string.IsNullOrWhiteSpace(name) ? "Item" : name.Trim();
+        foreach (var nameLine in WrapWords(itemName, width))
         {
-            return $"{Truncate(name, 12),-12}{qtyText,4}{price,7:0.00}{amount,8:0.00}";
+            yield return nameLine;
         }
 
-        return $"{Truncate(name, 16),-16}{qtyText,5}{price,9:0.00}{amount,11:0.00}";
+        yield return FormatItemQtyPriceAmountLine(qty, price, amount, width);
+    }
+
+    private static string FormatItemQtyPriceAmountLine(decimal qty, decimal price, decimal amount, int width)
+    {
+        var qtyText = FormatQuantity(qty);
+        var numbers = width <= 32
+            ? $"{qtyText,3}{price,8:0.00}{amount,9:0.00}"
+            : $"{qtyText,4}{price,10:0.00}{amount,12:0.00}";
+
+        return numbers.PadLeft(width);
+    }
+
+    private static string PadLabelAndNumbers(string label, string numbers, int width)
+    {
+        var gap = width - label.Length - numbers.Length;
+        if (gap < 1)
+        {
+            gap = 1;
+        }
+
+        return label + new string(' ', gap) + numbers;
+    }
+
+    private static IEnumerable<string> WrapWords(string text, int width)
+    {
+        if (text.Length <= width)
+        {
+            yield return text;
+            yield break;
+        }
+
+        var current = new System.Text.StringBuilder();
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (word.Length > width)
+            {
+                if (current.Length > 0)
+                {
+                    yield return current.ToString();
+                    current.Clear();
+                }
+
+                for (var offset = 0; offset < word.Length; offset += width)
+                {
+                    yield return word.Substring(offset, Math.Min(width, word.Length - offset));
+                }
+
+                continue;
+            }
+
+            if (current.Length == 0)
+            {
+                current.Append(word);
+                continue;
+            }
+
+            if (current.Length + 1 + word.Length <= width)
+            {
+                current.Append(' ').Append(word);
+            }
+            else
+            {
+                yield return current.ToString();
+                current.Clear();
+                current.Append(word);
+            }
+        }
+
+        if (current.Length > 0)
+        {
+            yield return current.ToString();
+        }
     }
 
     private static string FormatGstRow(string taxCode, decimal rate, decimal amount, int width)

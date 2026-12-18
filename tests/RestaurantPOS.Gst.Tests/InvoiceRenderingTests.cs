@@ -65,13 +65,20 @@ public sealed class InvoiceRenderingTests
                     UnitPrice = 280,
                     TaxProfile = new GstProductTaxProfile { ClassificationCode = "GST5", CgstRate = 2.5m, SgstRate = 2.5m, HsnSac = "996331" },
                 },
+                new GstBillLineInput
+                {
+                    ProductName = "Chicken dum biryani",
+                    Quantity = 1,
+                    UnitPrice = 200,
+                    TaxProfile = new GstProductTaxProfile { ClassificationCode = "GST5", CgstRate = 2.5m, SgstRate = 2.5m, HsnSac = "996331" },
+                },
             ],
         });
 
         var text = ThermalRestaurantBillPreviewBuilder.Build(new ThermalRestaurantBillPreviewBuilder.Request
         {
-            RestaurantName = "Chittibabu",
-            Address = "Kodi Pulav\nSamarlakota,\nAndhra Pradesh",
+            RestaurantName = "Chittibabu Kodi Pulav",
+            Address = "Samarlakota, Andhra Pradesh",
             Gstin = "37MNPK0223JIZI",
             OrderType = "Pickup",
             CashierName = "biller",
@@ -80,8 +87,10 @@ public sealed class InvoiceRenderingTests
             TaxSnapshot = snapshot,
         });
 
-        Assert.Contains("**Chittibabu**", text);
-        Assert.Contains("Kodi Pulav", text);
+        Assert.Contains("**Chittibabu Kodi Pulav**", text);
+        Assert.Contains("Samarlakota, Andhra Pradesh", text);
+        Assert.Contains("Chicken dum biryani", text);
+        Assert.DoesNotContain("Chicken dum b...", text);
         Assert.Contains("Order Type: Pick Up", text);
         Assert.Contains("**Token No.: T002**", text);
         Assert.Contains("**Total Qty:", text);
@@ -91,7 +100,7 @@ public sealed class InvoiceRenderingTests
 
         var grandTotalLine = text.Split(Environment.NewLine).First(line => line.Contains("Grand Total", StringComparison.Ordinal));
         var plainGrandTotal = grandTotalLine.Replace("**", string.Empty, StringComparison.Ordinal);
-        Assert.True(plainGrandTotal.Length <= 42, $"Grand total line too wide: '{plainGrandTotal}' ({plainGrandTotal.Length})");
+        Assert.True(plainGrandTotal.Length <= 48, $"Grand total line too wide: '{plainGrandTotal}' ({plainGrandTotal.Length})");
     }
 
     [Theory]

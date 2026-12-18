@@ -56,8 +56,8 @@ public static partial class ReceiptMarkup
             : markedUpText.Split(["\r\n", "\n"], StringSplitOptions.None);
 
         var pageWidth = ThermalReceiptLayout.PageWidthPixels(paperWidthMm);
-        var padding = new Thickness(6, 4, 6, 4);
-        var columnWidth = Math.Max(48, pageWidth - padding.Left - padding.Right);
+        var padding = new Thickness(2, 4, 2, 4);
+        var columnWidth = Math.Max(32, pageWidth - padding.Left - padding.Right);
         var document = new FlowDocument
         {
             FontFamily = new FontFamily("Consolas, Courier New"),

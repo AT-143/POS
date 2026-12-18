@@ -35,6 +35,11 @@ public sealed class NavigationService(
             tableSession.ClearSession();
         }
 
+        if (string.Equals(destination, "printer", StringComparison.OrdinalIgnoreCase))
+        {
+            destination = "operations";
+        }
+
         CurrentRoute = destination;
         CurrentViewModel = destination switch
         {
@@ -44,7 +49,7 @@ public sealed class NavigationService(
             "reports" => serviceProvider.GetRequiredService<ViewModels.ReportsViewModel>(),
             "live" => serviceProvider.GetRequiredService<ViewModels.LiveViewViewModel>(),
             "appearance" => serviceProvider.GetRequiredService<ViewModels.AppearanceViewModel>(),
-            "printer" => serviceProvider.GetRequiredService<ViewModels.SettingsViewModel>(),
+            "printer" => OpenOperationsReceiptPrinter(),
             "printers" => serviceProvider.GetRequiredService<ViewModels.PrinterSettingsViewModel>(),
             "settings" => serviceProvider.GetRequiredService<ViewModels.SettingsViewModel>(),
             "invoice-designer" => serviceProvider.GetRequiredService<ViewModels.InvoiceDesignerViewModel>(),
@@ -53,5 +58,12 @@ public sealed class NavigationService(
         };
 
         CurrentViewModelChanged?.Invoke();
+    }
+
+    private object OpenOperationsReceiptPrinter()
+    {
+        var operations = serviceProvider.GetRequiredService<ViewModels.OperationsViewModel>();
+        operations.ShowReceiptPrinterScreen();
+        return operations;
     }
 }
