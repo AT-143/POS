@@ -1,0 +1,53 @@
+<Window x:Class="RestaurantPOS.Desktop.Views.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Chittibabu POS"
+        Width="440" Height="360" MinWidth="440" MinHeight="360"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="True" Background="#F4F6F9">
+    <Window.Resources>
+        <Storyboard x:Key="LogoPulseStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetName="LogoScale" Storyboard.TargetProperty="ScaleX"
+                             From="1" To="1.04" Duration="0:0:1.2" />
+            <DoubleAnimation Storyboard.TargetName="LogoScale" Storyboard.TargetProperty="ScaleY"
+                             From="1" To="1.04" Duration="0:0:1.2" />
+        </Storyboard>
+    </Window.Resources>
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource LogoPulseStoryboard}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+    <Border Margin="1" CornerRadius="20" BorderBrush="#C5CDD9" BorderThickness="1" Background="#FFFFFF">
+        <Grid Margin="32,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#FEF3C7" CornerRadius="16" Padding="20" Margin="0,0,0,20"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Image Width="200" Height="200" Stretch="Uniform"
+                       Source="pack://application:,,,/Assets/Branding/chittibabu-logo.jpg"
+                       RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.RenderTransformOrigin>0.5,0.5</Image.RenderTransformOrigin>
+                    <Image.RenderTransform>
+                        <ScaleTransform x:Name="LogoScale" ScaleX="1" ScaleY="1" />
+                    </Image.RenderTransform>
+                </Image>
+            </Border>
+
+            <TextBlock Grid.Row="1" Text="Chittibabu POS" FontSize="22" FontWeight="Bold"
+                       Foreground="#0F172A" HorizontalAlignment="Center" Margin="0,0,0,6" />
+            <TextBlock Grid.Row="2" x:Name="StatusText" Text="Starting application…"
+                       FontSize="14" Foreground="#5B6578" HorizontalAlignment="Center"
+                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,18" />
+
+            <ProgressBar Grid.Row="3" Height="5" IsIndeterminate="True" Foreground="#D97706"
+                         Background="#EEF2F7" BorderThickness="0" />
+        </Grid>
+    </Border>
+</Window>

@@ -29,7 +29,59 @@ public partial class App : System.Windows.Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
-        _host = Host.CreateDefaultBuilder()
+        var splash = new SplashWindow();
+        splash.Show();
+        await PumpSplashUiAsync().ConfigureAwait(true);
+
+        try
+        {
+            splash.SetStatus("Loading configuration…");
+            _host = await Task.Run(BuildHost).ConfigureAwait(true);
+            await PumpSplashUiAsync().ConfigureAwait(true);
+
+            splash.SetStatus("Starting services…");
+            await _host.StartAsync().ConfigureAwait(true);
+
+            splash.SetStatus("Applying appearance…");
+            _host.Services.GetRequiredService<IUiThemeService>().Load();
+
+            try
+            {
+                splash.SetStatus("Preparing local menu and bills…");
+                await InitializeLocalDatabaseAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                _host.Services.GetRequiredService<ILogger<App>>()
+                    .LogError(ex, "Local database setup failed — POS will open without full offline cache.");
+            }
+
+            splash.SetStatus("Opening counter…");
+            await PumpSplashUiAsync().ConfigureAwait(true);
+
+            var shell = _host.Services.GetRequiredService<ShellWindow>();
+            MainWindow = shell;
+            shell.Show();
+            splash.Close();
+        }
+        catch (Exception ex)
+        {
+            splash.SetStatus("Startup failed.");
+            MessageBox.Show(
+                $"The POS could not start:\n\n{ex.Message}",
+                "Chittibabu POS",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            splash.Close();
+            Shutdown(1);
+            return;
+        }
+
+        base.OnStartup(e);
+    }
+
+    private static IHost BuildHost() =>
+        Host.CreateDefaultBuilder()
             .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureAppConfiguration((context, config) =>
             {
@@ -53,23 +105,10 @@ public partial class App : System.Windows.Application
             .ConfigureServices(ConfigureServices)
             .Build();
 
-        await _host.StartAsync().ConfigureAwait(true);
-
-        _host.Services.GetRequiredService<IUiThemeService>().Load();
-
-        try
-        {
-            await InitializeLocalDatabaseAsync().ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            _host.Services.GetRequiredService<ILogger<App>>()
-                .LogError(ex, "Local database setup failed — POS will open without full offline cache.");
-        }
-
-        var shell = _host.Services.GetRequiredService<ShellWindow>();
-        shell.Show();
-        base.OnStartup(e);
+    private async Task PumpSplashUiAsync()
+    {
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render).Task.ConfigureAwait(true);
+        await Task.Yield();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

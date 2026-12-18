@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:RestaurantPOS.Desktop.ViewModels"
         xmlns:controls="clr-namespace:RestaurantPOS.Desktop.Controls"
-        Title="Chittibabu POS" Height="900" Width="1440" MinHeight="720" MinWidth="1024"
+        Title="Chittibabu POS" Height="800" Width="1280" MinHeight="540" MinWidth="800"
         Icon="pack://application:,,,/Assets/Branding/chittibabu.ico"
-        WindowStartupLocation="CenterScreen" Background="{DynamicResource BgPrimaryBrush}">
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize" Background="{DynamicResource BgPrimaryBrush}">
     <Grid LayoutTransform="{Binding UiFontScale, Converter={StaticResource FontScaleTransformConverter}}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="{Binding SidebarColumnWidth}" />

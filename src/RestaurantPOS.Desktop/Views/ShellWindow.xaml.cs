@@ -13,6 +13,7 @@ public partial class ShellWindow
         _layout = layout;
         InitializeComponent();
         DataContext = viewModel;
+        WindowStartupBounds.Apply(this);
         Loaded += (_, _) => _layout.WindowWidth = ActualWidth;
         SizeChanged += (_, _) => _layout.WindowWidth = ActualWidth;
     }

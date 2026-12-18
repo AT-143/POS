@@ -1,9 +1,10 @@
 ; Build with Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
 ; From repo: .\scripts\build-windows-installer.ps1
 
-#define AppName "Restaurant POS"
+#define AppName "Chittibabu POS"
 #define AppVersion "1.0.0"
-#define AppPublisher "Chittibabu"
+#define AppPublisher "Chittibabu Kodi Pulav"
+#define AppSupportURL "https://chittibabu.in"
 #define BundleDir "..\\publish\\desktop-bundle"
 #define AppExe "RestaurantPOS.Desktop.exe"
 
@@ -14,9 +15,11 @@ AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
+; Start menu folder + optional desktop shortcut (see [Icons])
 DisableProgramGroupPage=yes
+UninstallDisplayName={#AppName}
 OutputDir=..\publish
-OutputBaseFilename=RestaurantPOS-Setup-{#AppVersion}-win-x64
+OutputBaseFilename=ChittibabuPOS-Setup-{#AppVersion}-win-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -35,8 +38,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Chittibabu counter billing"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; Comment: "Chittibabu counter billing"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
