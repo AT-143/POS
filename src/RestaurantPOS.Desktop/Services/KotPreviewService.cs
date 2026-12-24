@@ -1,6 +1,5 @@
 using RestaurantPOS.Desktop.Models;
-using RestaurantPOS.Printing.Models;
-using RestaurantPOS.Printing.Rendering;
+using RestaurantPOS.Invoicing.Rendering;
 
 namespace RestaurantPOS.Desktop.Services;
 
@@ -15,7 +14,7 @@ public interface IKotPreviewService
         bool isIncremental = false);
 }
 
-public sealed class KotPreviewService : IKotPreviewService
+public sealed class KotPreviewService(IDesktopLocalSettingsStore localSettings) : IKotPreviewService
 {
     public string BuildKotPreview(
         string ticketNumber,
@@ -25,23 +24,20 @@ public sealed class KotPreviewService : IKotPreviewService
         IEnumerable<CartLineItem> lines,
         bool isIncremental = false)
     {
-        var document = new KotPrintDocument
+        _ = ticketNumber;
+        _ = isIncremental;
+        return ThermalCounterKotBlockBuilder.Build(new ThermalCounterKotBlockBuilder.Request
         {
-            TicketNumber = ticketNumber,
-            OrderNumber = billNumber,
+            OrderType = orderType,
             TokenNumber = tokenNumber,
-            KitchenStation = $"{orderType} · Kitchen",
-            IsIncremental = isIncremental,
-            CreatedAt = DateTimeOffset.Now,
-            Lines = lines.Select(line => new KotPrintLine
+            BillNumber = billNumber,
+            PaperWidthMm = localSettings.Current.BillPaperWidthMm,
+            Lines = lines.Select(line => new ThermalCounterKotBlockBuilder.Line
             {
                 ItemName = line.ProductName,
                 Quantity = line.Quantity,
                 Notes = line.Notes,
-                IsIncremental = isIncremental,
             }).ToList(),
-        };
-
-        return KotTicketRenderer.RenderPreviewText(document, 80);
+        });
     }
 }

@@ -30,7 +30,9 @@ public sealed class AppStatusService : IAppStatusService
 
     public void SetBranchServerStatus(bool isOnline)
     {
-        _branchServerStatus = isOnline ? "Branch API connected" : "Local branch server starting or offline — billing still works";
+        _branchServerStatus = isOnline
+            ? "Branch API connected"
+            : "Branch API offline (port 5030) — start dev script or embedded APIs";
         OnPropertyChanged(nameof(BranchServerStatus));
     }
 
@@ -38,7 +40,7 @@ public sealed class AppStatusService : IAppStatusService
     {
         _cloudServerStatus = isOnline
             ? "Cloud API connected"
-            : "Cloud API starting or offline — sign-in may retry";
+            : "Cloud API offline (port 5031) — local billing OK; sync waits";
         OnPropertyChanged(nameof(CloudServerStatus));
     }
 

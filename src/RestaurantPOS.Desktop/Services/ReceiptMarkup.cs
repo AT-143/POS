@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using RestaurantPOS.Printing.Rendering;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -78,6 +79,18 @@ public static partial class ReceiptMarkup
 
         foreach (var rawLine in lines)
         {
+            if (string.Equals(rawLine.Trim(), ThermalEscPosMarkers.PaperCut, StringComparison.Ordinal))
+            {
+                document.Blocks.Add(new Paragraph(new Run("— paper cut (KOT / bill) —"))
+                {
+                    Margin = new Thickness(0, 8, 0, 8),
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99)),
+                    FontSize = ThermalReceiptLayout.BodyFontSize - 1,
+                });
+                continue;
+            }
+
             var paragraph = new Paragraph
             {
                 Margin = new Thickness(0),

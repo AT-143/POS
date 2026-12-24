@@ -17,7 +17,7 @@ public sealed class EscPosBuilder
     {
         if (!string.IsNullOrEmpty(text))
         {
-            _buffer.AddRange(Encoding.UTF8.GetBytes(text));
+            _buffer.AddRange(Encoding.ASCII.GetBytes(text));
         }
 
         _buffer.Add(EscPosCommands.LineFeed);

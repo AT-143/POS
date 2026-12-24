@@ -10,6 +10,8 @@ using RestaurantPOS.Contracts.Printing;
 using RestaurantPOS.Desktop.Services;
 using RestaurantPOS.Gst;
 using RestaurantPOS.Gst.Models;
+using RestaurantPOS.Invoicing.Rendering;
+using RestaurantPOS.Printing.Rendering;
 
 namespace RestaurantPOS.Desktop.ViewModels;
 
@@ -37,6 +39,7 @@ public sealed partial class BillingViewModel : ViewModelBase
     private readonly IReceiptPrintService _receiptPrint;
     private readonly ILocalBillArchiveService _billArchive;
     private int? _lastLoadedTableNumber;
+    private bool _dailySequenceReserved;
     private GstTaxSnapshot? _taxSnapshot;
     private readonly List<ProductItem> _allProducts = [];
     private int _catalogLoadVersion;
@@ -97,7 +100,7 @@ public sealed partial class BillingViewModel : ViewModelBase
         _tableSession.SessionChanged += (_, _) => _ = HandleNavigationAsync();
         CashierName = _options.CashierName;
         IsGstEnabled = _counterGst.IsGstEnabled;
-        AssignNewBillNumbers();
+        AssignDisplayBillNumbers();
         CartLines.CollectionChanged += (_, _) => NotifyCartPresentation();
         _ = LoadCatalogAsync();
     }
@@ -408,12 +411,21 @@ public sealed partial class BillingViewModel : ViewModelBase
     [RelayCommand]
     private void ClearCart()
     {
+        var hadLines = CartLines.Count > 0;
         CartLines.Clear();
         DiscountAmount = 0;
         CustomerName = null;
         CustomerPhone = null;
         RecalculateTotals();
-        AssignNewBillNumbers();
+        if (hadLines || _dailySequenceReserved)
+        {
+            AssignNewBillNumbers();
+        }
+        else
+        {
+            AssignDisplayBillNumbers();
+        }
+
         StatusMessage = "Cart cleared";
     }
 
@@ -429,6 +441,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             return;
         }
 
+        EnsureBillNumbersReservedForCurrentCart();
         var snapshot = CreateSnapshot($"Hold #{HeldOrders.Count + 1}");
         await _localOrderStore.SaveHeldOrderAsync(snapshot).ConfigureAwait(true);
         await RefreshHeldOrdersAsync().ConfigureAwait(true);
@@ -466,6 +479,7 @@ public sealed partial class BillingViewModel : ViewModelBase
         OrderType = restored.OrderType;
         BillNumber = restored.BillNumber;
         TokenNumber = restored.TokenNumber;
+        _dailySequenceReserved = true;
         CustomerName = restored.CustomerName;
         CustomerPhone = restored.CustomerPhone;
         DiscountAmount = restored.DiscountAmount;
@@ -549,6 +563,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             return;
         }
 
+        EnsureBillNumbersReservedForCurrentCart();
         _taxSnapshot = _gstBillComposer.Calculate(CartLines, DiscountAmount);
         var paidBillNumber = BillNumber;
         var paidToken = TokenNumber;
@@ -595,10 +610,25 @@ public sealed partial class BillingViewModel : ViewModelBase
             snapshotWithoutGst,
             showGstBreakdown: false);
         var preview = IsGstEnabled ? previewWithGst : previewWithoutGst;
+        var paperWidth = _localSettings.Current.BillPaperWidthMm;
+        var kotHeader = ThermalCounterKotBlockBuilder.Build(new ThermalCounterKotBlockBuilder.Request
+        {
+            OrderType = OrderType.ToString(),
+            TokenNumber = paidToken,
+            BillNumber = paidBillNumber,
+            PaperWidthMm = paperWidth,
+            Lines = lines.Select(line => new ThermalCounterKotBlockBuilder.Line
+            {
+                ItemName = line.ProductName,
+                Quantity = line.Quantity,
+                Notes = line.Notes,
+            }).ToList(),
+        });
+        var printBody = kotHeader + ThermalEscPosMarkers.PaperCut + Environment.NewLine + preview;
         var printResult = _receiptPrint.PrintReceipt(
             $"Bill {paidBillNumber} — paid",
-            preview,
-            _localSettings.Current.BillPaperWidthMm);
+            printBody,
+            paperWidth);
 
         var kotStatus = await SendKotForCurrentCartAsync(printKitchenTicket: false, isPaymentUpdate: true).ConfigureAwait(true);
 
@@ -695,6 +725,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             return "No KOT sent (cart empty).";
         }
 
+        EnsureBillNumbersReservedForCurrentCart();
         var cartFingerprint = string.Join('-', CartLines.Select(line => $"{line.ProductId}:{line.Quantity}"));
         var idempotency = isPaymentUpdate
             ? $"kot:payment:{BillNumber}:{cartFingerprint}"
@@ -957,11 +988,28 @@ public sealed partial class BillingViewModel : ViewModelBase
         OnPropertyChanged(nameof(CashMinimumHint));
     }
 
+    private void AssignDisplayBillNumbers()
+    {
+        (BillNumber, TokenNumber) = BillNumberFormatter.PeekNext(_localSettings, _options);
+        _dailySequenceReserved = false;
+    }
+
     private void AssignNewBillNumbers()
     {
         var sequence = _localSettings.ReserveNextDailyTicketNumber();
         BillNumber = $"{_options.BillNumberPrefix}{DateTime.Now:yyMMdd}-{sequence:D4}";
         TokenNumber = $"{_options.TokenNumberPrefix}{sequence:D3}";
+        _dailySequenceReserved = true;
+    }
+
+    private void EnsureBillNumbersReservedForCurrentCart()
+    {
+        if (_dailySequenceReserved)
+        {
+            return;
+        }
+
+        AssignNewBillNumbers();
     }
 
     private string? OptionalCustomerName => string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim();
@@ -1047,6 +1095,7 @@ public sealed partial class BillingViewModel : ViewModelBase
 
         BillNumber = state.BillNumber;
         TokenNumber = state.TokenNumber;
+        _dailySequenceReserved = true;
         DiscountAmount = state.DiscountAmount;
         IsGstEnabled = state.IsGstEnabled;
         foreach (var line in TableOrderStore.ToCartLines(state.Lines))

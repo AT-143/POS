@@ -60,7 +60,8 @@ public sealed class CloudSessionBootstrap(
             }
 
             session.SetTokens(response.AccessToken, response.RefreshToken);
-            logger.LogInformation("Cloud API session ready for Neon sync ({Email}).", email);
+            var target = NeonEnvFileLoader.UsesLocalDevelopmentDataStore ? "local cloud API" : "Neon cloud";
+            logger.LogInformation("Cloud API session ready for {Target} sync ({Email}).", target, email);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -72,11 +73,7 @@ public sealed class CloudSessionBootstrap(
 
     private static (string Email, string Password) ResolveCredentials(DesktopOptions desktop)
     {
-        if (desktop.DemoAutoSignIn && NeonEnvFileLoader.UsesLocalDevelopmentDataStore)
-        {
-            return (desktop.DemoLoginEmail, desktop.DemoLoginPassword);
-        }
-
+        // Cloned Neon in local Postgres uses real admin users from POS\.env.local — not admin@demo.local.
         if (!string.IsNullOrWhiteSpace(desktop.CloudSyncEmail) && !string.IsNullOrWhiteSpace(desktop.CloudSyncPassword))
         {
             return (
@@ -108,7 +105,7 @@ public sealed class CloudSessionBootstrap(
     private async Task<bool> WaitForCloudApiAsync(CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow.AddMinutes(2);
-        while (DateTimeOffset.UtcNow < deadline)
+        while (DateTimeOffset.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
         {
             try
             {

@@ -17,6 +17,12 @@ public static class ReceiptEscPosRenderer
         var lines = markedUpText.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         foreach (var rawLine in lines)
         {
+            if (IsPaperCutMarker(rawLine))
+            {
+                builder.Feed(4).Cut();
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(rawLine))
             {
                 builder.TextLine(string.Empty);
@@ -28,11 +34,11 @@ public static class ReceiptEscPosRenderer
                 && rawLine.Length > 4;
             if (dimLine)
             {
-                builder.TextLine(rawLine[2..^2]);
+                builder.TextLine(ThermalEscPosText.SanitizeLine(rawLine[2..^2]));
                 continue;
             }
 
-            var plain = rawLine.Replace("**", string.Empty, StringComparison.Ordinal);
+            var plain = ThermalEscPosText.SanitizeLine(rawLine.Replace("**", string.Empty, StringComparison.Ordinal));
             var hasBoldMarker = rawLine.Contains("**", StringComparison.Ordinal);
 
             if (hasBoldMarker && IsCenteredLine(rawLine, plain))
@@ -47,11 +53,14 @@ public static class ReceiptEscPosRenderer
                 continue;
             }
 
-            builder.TextLine(rawLine);
+            builder.TextLine(ThermalEscPosText.SanitizeLine(rawLine));
         }
 
         return builder.Build();
     }
+
+    private static bool IsPaperCutMarker(string rawLine) =>
+        string.Equals(rawLine.Trim(), ThermalEscPosMarkers.PaperCut, StringComparison.Ordinal);
 
     private static bool IsCenteredLine(string rawLine, string plain)
     {

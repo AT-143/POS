@@ -47,9 +47,38 @@ public partial class App : System.Windows.Application
             var desktopOptions = _host.Services.GetRequiredService<IOptions<DesktopOptions>>().Value;
             if (desktopOptions.UseCloudMenuAndBills && !desktopOptions.UseSampleCatalog)
             {
-                splash.SetStatus("Connecting to cloud (auto sign-in)…");
                 var sessionBootstrap = _host.Services.GetRequiredService<ICloudSessionBootstrap>();
-                await sessionBootstrap.EnsureSignedInAsync().ConfigureAwait(true);
+                var logger = _host.Services.GetRequiredService<ILogger<App>>();
+
+                if (NeonEnvFileLoader.UsesLocalDevelopmentDataStore)
+                {
+                    splash.SetStatus("Local cloud API — sync continues in background…");
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await sessionBootstrap.EnsureSignedInAsync().ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            logger.LogDebug(ex, "Background local cloud sign-in failed; will retry.");
+                        }
+                    });
+                }
+                else
+                {
+                    splash.SetStatus("Connecting to cloud (auto sign-in)…");
+                    using var signInTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                    try
+                    {
+                        await sessionBootstrap.EnsureSignedInAsync(signInTimeout.Token).ConfigureAwait(true);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        logger.LogInformation(
+                            "Cloud sign-in still in progress — opening counter; background sync will retry.");
+                    }
+                }
             }
 
             splash.SetStatus("Applying appearance…");

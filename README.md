@@ -59,7 +59,16 @@ cd "e:\new Adi proj\POS"
 .\scripts\start-dev-local.ps1
 ```
 
-That sets `RESTAURANTPOS_LOCAL_DATABASE_ONLY=1`, starts Docker Postgres, Cloud API (5031), Branch API (5030, SQLite), and the WPF POS. Demo login: `admin@demo.local` / `Password123!`.
+That sets `RESTAURANTPOS_LOCAL_DATABASE_ONLY=1`, starts Docker Postgres, Cloud API (5031), Branch API (5030, SQLite), and the WPF POS. Fresh empty DB: login `admin@demo.local` / `Password123!`.
+
+**Clone Neon into local Postgres** (read-only on Neon; app still uses local DB only):
+
+```powershell
+.\scripts\clone-neon-to-local-postgres.ps1 -Force
+.\scripts\start-dev-local.ps1
+```
+
+After a clone, sign in with the same cloud admin user as Neon (not the demo seed). Live Neon is not used while `RESTAURANTPOS_LOCAL_DATABASE_ONLY=1`.
 
 ## Local infrastructure
 

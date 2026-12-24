@@ -66,10 +66,10 @@ public static class ThermalRestaurantBillPreviewBuilder
         lines.Add($"Date: {request.InvoiceDate:dd-MM-yy HH:mm}");
         lines.Add($"Order Type: {FormatOrderType(request.OrderType)}");
         lines.Add($"Cashier: {request.CashierName}");
-        lines.Add($"Bill No.: {FormatBillNumber(request.BillNumber)}");
+        lines.Add($"Bill No.: {PrintNumberFormatter.FormatForPrint(request.BillNumber)}");
         if (!string.IsNullOrWhiteSpace(request.TokenNumber))
         {
-            lines.Add($"**Token No.: {request.TokenNumber.Trim()}**");
+            lines.Add($"**Token No.: {PrintNumberFormatter.FormatForPrint(request.TokenNumber)}**");
         }
 
         lines.Add(Rule(width));
@@ -185,21 +185,6 @@ public static class ThermalRestaurantBillPreviewBuilder
             "Pickup" => "Pick Up",
             _ => orderType.Replace('_', ' ').Trim(),
         };
-
-    private static string FormatBillNumber(string value)
-    {
-        var idx = value.LastIndexOf('-');
-        if (idx >= 0 && idx < value.Length - 1)
-        {
-            var tail = value[(idx + 1)..];
-            if (tail.All(char.IsDigit))
-            {
-                return tail.TrimStart('0').IfEmpty("0");
-            }
-        }
-
-        return value.Trim();
-    }
 
     private static string FormatQuantity(decimal qty) =>
         qty % 1 == 0 ? ((int)qty).ToString(CultureInfo.InvariantCulture) : qty.ToString("0.##", CultureInfo.InvariantCulture);

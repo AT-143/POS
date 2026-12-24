@@ -171,8 +171,11 @@ public sealed class EmbeddedServerLauncherHostedService(
         startInfo.Environment["ASPNETCORE_URLS"] = urls;
         if (useEmbeddedSqlite)
         {
-            startInfo.Environment["Testing__SqliteDatabasePath"] = sqlitePath;
+            var branchDb = Environment.GetEnvironmentVariable("Testing__SqliteDatabasePath");
+            startInfo.Environment["Testing__SqliteDatabasePath"] =
+                string.IsNullOrWhiteSpace(branchDb) ? sqlitePath : branchDb;
             startInfo.Environment["RESTAURANTPOS_EMBEDDED"] = "1";
+            startInfo.Environment["RESTAURANTPOS_LOCAL_DATABASE_ONLY"] = "1";
         }
         else if (NeonEnvFileLoader.ShouldLoadNeonEnvFile)
         {
@@ -181,6 +184,12 @@ public sealed class EmbeddedServerLauncherHostedService(
         else
         {
             startInfo.Environment["RESTAURANTPOS_LOCAL_DATABASE_ONLY"] = "1";
+            startInfo.Environment["RESTAURANTPOS_EMBEDDED"] = "1";
+            var cloudDatabase = Environment.GetEnvironmentVariable("ConnectionStrings__CloudDatabase");
+            if (!string.IsNullOrWhiteSpace(cloudDatabase))
+            {
+                startInfo.Environment["ConnectionStrings__CloudDatabase"] = cloudDatabase;
+            }
         }
 
         var process = Process.Start(startInfo);
