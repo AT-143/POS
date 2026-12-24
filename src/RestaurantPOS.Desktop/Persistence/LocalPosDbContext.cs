@@ -16,6 +16,8 @@ public sealed class LocalPosDbContext(DbContextOptions<LocalPosDbContext> option
 
     public DbSet<CompletedBillRecord> CompletedBills => Set<CompletedBillRecord>();
 
+    public DbSet<ExpenseRecord> Expenses => Set<ExpenseRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<HeldOrderRecord>(entity =>
@@ -62,7 +64,35 @@ public sealed class LocalPosDbContext(DbContextOptions<LocalPosDbContext> option
             entity.Property(record => record.PaymentMethod).HasMaxLength(40).IsRequired();
             entity.Property(record => record.GrandTotal).HasPrecision(18, 4);
         });
+
+        modelBuilder.Entity<ExpenseRecord>(entity =>
+        {
+            entity.HasKey(record => record.Id);
+            entity.Property(record => record.Category).HasMaxLength(120).IsRequired();
+            entity.Property(record => record.Description).HasMaxLength(500).IsRequired();
+            entity.Property(record => record.Vendor).HasMaxLength(200);
+            entity.Property(record => record.Amount).HasPrecision(18, 4);
+        });
     }
+}
+
+public sealed class ExpenseRecord
+{
+    public Guid Id { get; set; }
+
+    public string Category { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public DateTimeOffset ExpenseDateUtc { get; set; }
+
+    public string? Vendor { get; set; }
+
+    public bool SyncedToBranch { get; set; }
+
+    public bool SyncedToCloud { get; set; }
 }
 
 public sealed class CompletedBillRecord
@@ -85,7 +115,13 @@ public sealed class CompletedBillRecord
 
     public string? ReplayJson { get; set; }
 
+    public string? TaxSnapshotJson { get; set; }
+
     public bool SyncedToCloud { get; set; }
+
+    public bool SyncedToBranch { get; set; }
+
+    public int BranchSyncAttempts { get; set; }
 }
 
 public sealed class TableOrderRecord

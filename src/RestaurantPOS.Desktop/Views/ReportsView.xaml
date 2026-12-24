@@ -18,7 +18,7 @@
                                 Padding="16,10" Margin="0,0,8,0" Command="{Binding LoadCommand}" />
                         <Button Style="{StaticResource NavButtonStyle}" Content="Export" MinWidth="100"
                                 HorizontalContentAlignment="Center" Command="{Binding ExportCommand}" />
-                        <Button Style="{StaticResource NavButtonStyle}" Content="Print PDF" MinWidth="110" Margin="8,0,0,0"
+                        <Button Style="{StaticResource NavButtonStyle}" Content="Print / open PDF" MinWidth="130" Margin="8,0,0,0"
                                 HorizontalContentAlignment="Center" Command="{Binding PrintCommand}" />
                     </StackPanel>
                     <TextBlock Text="Filters" Style="{StaticResource SectionTitleStyle}" Margin="0" />
@@ -27,23 +27,42 @@
                     <StackPanel Margin="0,0,12,0">
                         <TextBlock Text="Date range" Style="{StaticResource FormFieldLabelStyle}" />
                         <ComboBox Style="{StaticResource FormComboBoxStyle}" ItemsSource="{Binding Presets}"
-                                  SelectedItem="{Binding SelectedPreset}" />
+                                  SelectedItem="{Binding SelectedPreset}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource AnalyticsDatePresetDisplayConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,0">
                         <TextBlock Text="Compare" Style="{StaticResource FormFieldLabelStyle}" />
                         <ComboBox Style="{StaticResource FormComboBoxStyle}" ItemsSource="{Binding Comparisons}"
-                                  SelectedItem="{Binding SelectedComparison}" />
+                                  SelectedItem="{Binding SelectedComparison}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource AnalyticsComparisonDisplayConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,0">
                         <TextBlock Text="Export format" Style="{StaticResource FormFieldLabelStyle}" />
                         <ComboBox Style="{StaticResource FormComboBoxStyle}" ItemsSource="{Binding ExportFormats}"
-                                  SelectedItem="{Binding SelectedExportFormat}" />
+                                  SelectedItem="{Binding SelectedExportFormat}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource ReportExportFormatDisplayConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Margin="0,0,12,0"
+                                Visibility="{Binding SelectedPreset, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=Custom}">
                         <TextBlock Text="Custom from" Style="{StaticResource FormFieldLabelStyle}" />
                         <DatePicker Style="{StaticResource FormDatePickerStyle}" SelectedDate="{Binding CustomFrom}" />
                     </StackPanel>
-                    <StackPanel>
+                    <StackPanel Visibility="{Binding SelectedPreset, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=Custom}">
                         <TextBlock Text="Custom to" Style="{StaticResource FormFieldLabelStyle}" />
                         <DatePicker Style="{StaticResource FormDatePickerStyle}" SelectedDate="{Binding CustomTo}" />
                     </StackPanel>

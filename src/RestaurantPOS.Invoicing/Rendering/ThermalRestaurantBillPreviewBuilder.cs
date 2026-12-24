@@ -34,6 +34,12 @@ public static class ThermalRestaurantBillPreviewBuilder
         public bool ShowTaxBreakdown { get; init; } = true;
 
         public string FooterText { get; init; } = "Thanks & Visit Again";
+
+        public string? PaymentMethod { get; init; }
+
+        public decimal? CashReceived { get; init; }
+
+        public decimal? ChangeReturned { get; init; }
     }
 
     public static string Build(Request request)
@@ -77,7 +83,7 @@ public static class ThermalRestaurantBillPreviewBuilder
         var totalQty = snapshot.Lines.Sum(line => line.Quantity);
         lines.Add($"**Total Qty: {FormatQuantity(totalQty)}**");
         var subTotal = request.ShowTaxBreakdown ? snapshot.TaxableValueTotal : snapshot.GrandTotal;
-        lines.Add(PadAmount("Sub Total", subTotal, width));
+        lines.Add(PadAmount("Sub Total", subTotal, width, useRupee: true));
 
         if (request.ShowTaxBreakdown)
         {
@@ -101,7 +107,13 @@ public static class ThermalRestaurantBillPreviewBuilder
         }
 
         lines.Add(Rule(width));
+        if (snapshot.RoundOffAmount != 0)
+        {
+            lines.Add(PadAmount("Round off", snapshot.RoundOffAmount, width, useRupee: true));
+        }
+
         lines.Add(BoldGrandTotal(snapshot.GrandTotal, width));
+        AppendPaymentLines(lines, request, width);
         lines.Add(string.Empty);
         if (!string.IsNullOrWhiteSpace(request.FooterText))
         {
@@ -132,6 +144,37 @@ public static class ThermalRestaurantBillPreviewBuilder
         }
 
         yield return address.Trim();
+    }
+
+    private static void AppendPaymentLines(List<string> lines, Request request, int width)
+    {
+        if (string.IsNullOrWhiteSpace(request.PaymentMethod))
+        {
+            return;
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"Payment: {request.PaymentMethod.Trim()}");
+        if (!string.Equals(request.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (request.CashReceived is { } received)
+        {
+            lines.Add($"__Cash received: ₹ {received.ToString("0.00", CultureInfo.InvariantCulture)}__");
+        }
+
+        if (request.ChangeReturned is { } change && change > 0)
+        {
+            lines.Add($"__Change returned: ₹ {change.ToString("0.00", CultureInfo.InvariantCulture)}__");
+        }
+        else if (request.ChangeReturned is 0)
+        {
+            lines.Add("__Change returned: ₹ 0.00__");
+        }
+
+        _ = width;
     }
 
     private static string FormatOrderType(string orderType) =>
@@ -280,9 +323,13 @@ public static class ThermalRestaurantBillPreviewBuilder
         return $"**{label}**{new string(' ', spaces)}**{right}**";
     }
 
-    private static string PadAmount(string label, decimal? amount, int width)
+    private static string PadAmount(string label, decimal? amount, int width, bool useRupee = false)
     {
-        var right = amount.HasValue ? amount.Value.ToString("0.00", CultureInfo.InvariantCulture) : string.Empty;
+        var right = amount.HasValue
+            ? useRupee
+                ? $"₹ {amount.Value.ToString("0.00", CultureInfo.InvariantCulture)}"
+                : amount.Value.ToString("0.00", CultureInfo.InvariantCulture)
+            : string.Empty;
         var spaces = Math.Max(1, width - label.Length - right.Length);
         return label + new string(' ', spaces) + right;
     }

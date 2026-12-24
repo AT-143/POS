@@ -9,6 +9,7 @@ public interface ILocalBillArchiveService
     Task SaveCompletedBillAsync(
         DemoBillSummary bill,
         bool syncedToCloud,
+        bool syncedToBranch = false,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DemoBillSummary>> ListRecentAsync(int take = 100, CancellationToken cancellationToken = default);
@@ -21,6 +22,7 @@ public sealed class LocalBillArchiveService(IDbContextFactory<LocalPosDbContext>
     public async Task SaveCompletedBillAsync(
         DemoBillSummary bill,
         bool syncedToCloud,
+        bool syncedToBranch = false,
         CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -36,8 +38,10 @@ public sealed class LocalBillArchiveService(IDbContextFactory<LocalPosDbContext>
             existing.CompletedAtUtc = bill.CompletedAtUtc;
             existing.PreviewWithGst = bill.InvoicePreviewWithGst;
             existing.PreviewWithoutGst = bill.InvoicePreviewWithoutGst;
-            existing.ReplayJson = bill.ReplayJson;
+            existing.ReplayJson = bill.ReplayJson ?? existing.ReplayJson;
+            existing.TaxSnapshotJson = bill.TaxSnapshotJson ?? existing.TaxSnapshotJson;
             existing.SyncedToCloud = syncedToCloud || existing.SyncedToCloud;
+            existing.SyncedToBranch = syncedToBranch || existing.SyncedToBranch;
         }
         else
         {
@@ -52,7 +56,9 @@ public sealed class LocalBillArchiveService(IDbContextFactory<LocalPosDbContext>
                 PreviewWithGst = bill.InvoicePreviewWithGst,
                 PreviewWithoutGst = bill.InvoicePreviewWithoutGst,
                 ReplayJson = bill.ReplayJson,
+                TaxSnapshotJson = bill.TaxSnapshotJson,
                 SyncedToCloud = syncedToCloud,
+                SyncedToBranch = syncedToBranch,
             });
         }
 
@@ -80,7 +86,8 @@ public sealed class LocalBillArchiveService(IDbContextFactory<LocalPosDbContext>
                 record.PreviewWithGst,
                 record.PreviewWithGst,
                 record.PreviewWithoutGst,
-                record.ReplayJson)).ToList();
+                record.ReplayJson,
+                record.TaxSnapshotJson)).ToList();
         }
         catch
         {

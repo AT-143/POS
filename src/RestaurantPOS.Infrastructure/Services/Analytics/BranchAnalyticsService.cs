@@ -135,7 +135,7 @@ public sealed class BranchAnalyticsService(
         DateTimeOffset endUtc,
         CancellationToken cancellationToken)
     {
-        var bills = (await dbContext.Bills
+        var billRows = await dbContext.Bills
             .AsNoTracking()
             .Where(bill => bill.BranchId == branchId && bill.IsFinalized)
             .Select(bill => new
@@ -151,8 +151,14 @@ public sealed class BranchAnalyticsService(
                 bill.OrderId,
             })
             .ToListAsync(cancellationToken)
-            .ConfigureAwait(false))
-            .Where(bill => bill.FinalizedAtUtc >= startUtc && bill.FinalizedAtUtc < endUtc)
+            .ConfigureAwait(false);
+
+        var bills = billRows
+            .Where(bill =>
+            {
+                var at = bill.FinalizedAtUtc ?? DateTimeOffset.MinValue;
+                return at >= startUtc && at < endUtc;
+            })
             .ToList();
 
         var billIds = bills.Select(bill => bill.Id).ToList();
@@ -167,13 +173,14 @@ public sealed class BranchAnalyticsService(
                 .ToDictionaryAsync(row => row.BillId, row => row.Qty, cancellationToken)
                 .ConfigureAwait(false);
 
-        var orders = (await dbContext.Orders
+        var cancelledOrderTimes = await dbContext.Orders
             .AsNoTracking()
             .Where(order => order.BranchId == branchId && order.Status == OrderStatus.Cancelled)
             .Select(order => order.UpdatedAtUtc)
             .ToListAsync(cancellationToken)
-            .ConfigureAwait(false))
-            .Count(updatedAt => updatedAt >= startUtc && updatedAt < endUtc);
+            .ConfigureAwait(false);
+
+        var orders = cancelledOrderTimes.Count(at => at >= startUtc && at < endUtc);
 
         var orderIds = bills.Where(bill => bill.OrderId.HasValue).Select(bill => bill.OrderId!.Value).Distinct().ToList();
         var orderTypes = orderIds.Count == 0

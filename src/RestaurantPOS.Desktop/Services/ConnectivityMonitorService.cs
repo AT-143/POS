@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RestaurantPOS.Contracts.Health;
+using RestaurantPOS.Application.Hosting;
 using RestaurantPOS.Desktop.Configuration;
 
 namespace RestaurantPOS.Desktop.Services;
@@ -39,11 +40,14 @@ public sealed class ConnectivityMonitorService(
                 }
                 else if (pending > 0)
                 {
+                    var cloudSignInHint = NeonEnvFileLoader.UsesLocalDevelopmentDataStore
+                        ? "signing in to local cloud API"
+                        : "signing in to cloud";
                     var pendingLabel = options.Value.UseCloudMenuAndBills
                         && !options.Value.UseSampleCatalog
                         && cloudOnline
                         && !apiSession.IsAuthenticated
-                        ? $"Pending upload ({pending}) — connecting to Neon"
+                        ? $"Pending upload ({pending}) — {cloudSignInHint}"
                         : $"Pending upload ({pending})";
                     appStatus.SetCloudSyncStatus(pendingLabel, pending);
                 }

@@ -29,6 +29,8 @@ public partial class App : System.Windows.Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        IndianMoney.ApplyApplicationCulture();
+
         var splash = new SplashWindow();
         splash.Show();
         await PumpSplashUiAsync().ConfigureAwait(true);
@@ -41,6 +43,14 @@ public partial class App : System.Windows.Application
 
             splash.SetStatus("Starting services…");
             await _host.StartAsync().ConfigureAwait(true);
+
+            var desktopOptions = _host.Services.GetRequiredService<IOptions<DesktopOptions>>().Value;
+            if (desktopOptions.UseCloudMenuAndBills && !desktopOptions.UseSampleCatalog)
+            {
+                splash.SetStatus("Connecting to cloud (auto sign-in)…");
+                var sessionBootstrap = _host.Services.GetRequiredService<ICloudSessionBootstrap>();
+                await sessionBootstrap.EnsureSignedInAsync().ConfigureAwait(true);
+            }
 
             splash.SetStatus("Applying appearance…");
             _host.Services.GetRequiredService<IUiThemeService>().Load();
@@ -86,21 +96,27 @@ public partial class App : System.Windows.Application
             .ConfigureAppConfiguration((context, config) =>
             {
                 config.SetBasePath(context.HostingEnvironment.ContentRootPath);
+                NeonEnvFileLoader.TryApplySyncCredentialsFromEnvFile(context.HostingEnvironment.ContentRootPath);
                 NeonEnvFileLoader.TryApplyProcessEnvironment(context.HostingEnvironment.ContentRootPath);
                 config.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
                 config.AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: true);
-                config.AddInMemoryCollection(
-                    new Dictionary<string, string?>
-                    {
-                        ["Desktop:CloudSyncEmail"] =
-                            Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_EMAIL")
-                            ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_EMAIL"),
-                        ["Desktop:CloudSyncPassword"] = NeonEnvFileLoader.SanitizeEnvValue(
-                            "RESTAURANTPOS_SEED_ADMIN_PASSWORD",
-                            Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_PASSWORD")
-                            ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_PASSWORD")
-                            ?? string.Empty),
-                    });
+                var syncEmail = Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_EMAIL")
+                    ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_EMAIL");
+                var syncPassword = NeonEnvFileLoader.SanitizeEnvValue(
+                    "RESTAURANTPOS_SEED_ADMIN_PASSWORD",
+                    Environment.GetEnvironmentVariable("RESTAURANTPOS_SYNC_PASSWORD")
+                    ?? Environment.GetEnvironmentVariable("RESTAURANTPOS_SEED_ADMIN_PASSWORD")
+                    ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(syncEmail) && !string.IsNullOrWhiteSpace(syncPassword))
+                {
+                    config.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["Desktop:CloudSyncEmail"] = syncEmail,
+                            ["Desktop:CloudSyncPassword"] = syncPassword,
+                            ["Desktop:DemoAutoSignIn"] = "true",
+                        });
+                }
             })
             .ConfigureServices(ConfigureServices)
             .Build();
@@ -180,6 +196,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IGstBillComposer, GstBillComposer>();
         services.AddSingleton<IBillPreviewService, BillPreviewService>();
         services.AddSingleton<IThermalReceiptPrintService, ThermalReceiptPrintService>();
+        services.AddSingleton<IReceiptPrintService, ReceiptPrintService>();
         services.AddSingleton<IKotPreviewService, KotPreviewService>();
         services.AddSingleton<IDemoKitchenBoard, DemoKitchenBoard>();
         services.AddSingleton<DemoActivityStore>();
@@ -187,7 +204,15 @@ public partial class App : System.Windows.Application
         services.AddTransient<IAuthClient, AuthClient>();
         services.AddTransient<IBranchKitchenClient, BranchKitchenClient>();
         services.AddTransient<IBranchBillingClient, BranchBillingClient>();
+        services.AddSingleton<ILocalAnalyticsReportService, LocalAnalyticsReportService>();
+        services.AddSingleton<ILocalAnalyticsExportService, LocalAnalyticsExportService>();
+        services.AddTransient<ICloudBillLocalIngestService, CloudBillLocalIngestService>();
         services.AddTransient<IAnalyticsClient, AnalyticsClient>();
+        services.AddTransient<IBranchBillArchiveSyncService, BranchBillArchiveSyncService>();
+        services.AddSingleton<ILocalExpenseStore, LocalExpenseStore>();
+        services.AddTransient<IBranchExpenseClient, BranchExpenseClient>();
+        services.AddTransient<ICloudExpenseClient, CloudExpenseClient>();
+        services.AddSingleton<ICloudExpenseSyncService, CloudExpenseSyncService>();
 
         services.AddHttpClient("BranchApi", (provider, client) =>
         {
@@ -209,6 +234,8 @@ public partial class App : System.Windows.Application
         services.AddTransient<DiningAreaViewModel>();
         services.AddTransient<OperationsViewModel>();
         services.AddTransient<ReportsViewModel>();
+        services.AddTransient<ExpenseTrackerViewModel>();
+        services.AddTransient<ExpenseAllListViewModel>();
         services.AddTransient<LiveViewViewModel>();
         services.AddTransient<PrinterSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
@@ -270,6 +297,68 @@ public partial class App : System.Windows.Application
             );
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_CompletedBills_BillNumber" ON "CompletedBills" ("BillNumber");
             """).ConfigureAwait(true);
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "CompletedBills" ADD COLUMN "SyncedToBranch" INTEGER NOT NULL DEFAULT 0;
+                """).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Column already exists on upgraded databases.
+        }
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "CompletedBills" ADD COLUMN "BranchSyncAttempts" INTEGER NOT NULL DEFAULT 0;
+                """).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Column already exists on upgraded databases.
+        }
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "CompletedBills" ADD COLUMN "TaxSnapshotJson" TEXT NULL;
+                """).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Column already exists on upgraded databases.
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "Expenses" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_Expenses" PRIMARY KEY,
+                "Category" TEXT NOT NULL,
+                "Description" TEXT NOT NULL,
+                "Amount" REAL NOT NULL,
+                "ExpenseDateUtc" TEXT NOT NULL,
+                "Vendor" TEXT NULL,
+                "SyncedToBranch" INTEGER NOT NULL DEFAULT 0,
+                "SyncedToCloud" INTEGER NOT NULL DEFAULT 0
+            );
+            """).ConfigureAwait(true);
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "Expenses" ADD COLUMN "SyncedToCloud" INTEGER NOT NULL DEFAULT 0;
+                """).ConfigureAwait(true);
+        }
+        catch
+        {
+            // Column already exists.
+        }
 
         await _host.Services.GetRequiredService<DemoActivityStore>()
             .HydrateFromLocalArchiveAsync(_host.Services.GetRequiredService<ILocalBillArchiveService>())

@@ -12,7 +12,8 @@ public sealed record DemoBillSummary(
     string? InvoicePreviewText = null,
     string? InvoicePreviewWithGst = null,
     string? InvoicePreviewWithoutGst = null,
-    string? ReplayJson = null);
+    string? ReplayJson = null,
+    string? TaxSnapshotJson = null);
 
 public sealed class DemoActivityStore
 {

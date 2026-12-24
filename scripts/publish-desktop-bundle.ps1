@@ -54,7 +54,19 @@ if (Test-Path $envLocal) {
     Write-Host "Copied .env.local into bundle (Neon + auto-sync credentials)."
 }
 
+$version = "2.0.0"
+try {
+    $props = [xml](Get-Content (Join-Path $root "Directory.Build.props"))
+    $verNode = $props.Project.PropertyGroup.Version | Select-Object -First 1
+    if ($verNode) { $version = $verNode.Trim() }
+} catch { }
+
+Set-Content -Path (Join-Path $out "VERSION.txt") -Value "Chittibabu POS $version`r`nBuilt: $(Get-Date -Format o)" -Encoding UTF8
+
 Write-Host ""
-Write-Host "Bundle ready: $out"
-Write-Host "Run RestaurantPOS.Desktop.exe — local APIs start hidden (no hosting required)."
+Write-Host "Bundle ready (v$version): $out"
+Write-Host "  RestaurantPOS.Desktop.exe"
+Write-Host "  servers\cloud\RestaurantPOS.CloudApi.exe"
+Write-Host "  servers\branch\RestaurantPOS.BranchApi.exe"
+Write-Host "Run RestaurantPOS.Desktop.exe — local APIs start hidden when AutoStartEmbeddedServers is enabled."
 Write-Host "APIs use SQLite under %LocalAppData%\RestaurantPOS\servers\"

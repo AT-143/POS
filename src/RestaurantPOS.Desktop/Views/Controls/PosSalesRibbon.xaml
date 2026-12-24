@@ -1,0 +1,63 @@
+<UserControl x:Class="RestaurantPOS.Desktop.Views.Controls.PosSalesRibbon"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{DynamicResource PossHeaderBrush}" Padding="12,8">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="New Order" Style="{StaticResource PossHeaderToolbarButtonStyle}"
+                        Command="{Binding NewOrderCommand}" />
+                <Border Background="#33FFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="4"
+                        Padding="12,6" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Bill No " Foreground="{DynamicResource OnPossHeaderForegroundBrush}" FontSize="15" />
+                        <TextBlock Text="{Binding BillNumber}" Foreground="{DynamicResource OnPossHeaderForegroundBrush}"
+                                   FontSize="15" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Background="#33FFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="4"
+                        Padding="12,6" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="KOT No " Foreground="{DynamicResource OnPossHeaderForegroundBrush}" FontSize="15" />
+                        <TextBlock Text="{Binding TokenNumber}" Foreground="{DynamicResource OnPossHeaderForegroundBrush}"
+                                   FontSize="15" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <Border Grid.Column="2" Style="{StaticResource PossHeaderSegmentHostStyle}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Dine in" Command="{Binding SetSalesModeCommand}" CommandParameter="Dining">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PossHeaderModeTabButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDiningSalesMode}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource OnPossHeaderForegroundBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource PossHeaderBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource OnPossHeaderForegroundBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Take away" Command="{Binding SetSalesModeCommand}" CommandParameter="Takeaway">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PossHeaderModeTabButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTakeawaySalesMode}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource OnPossHeaderForegroundBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource PossHeaderBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource OnPossHeaderForegroundBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

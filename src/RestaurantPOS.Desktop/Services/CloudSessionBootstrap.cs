@@ -35,9 +35,11 @@ public sealed class CloudSessionBootstrap(
         }
 
         var (email, password) = ResolveCredentials(desktop);
+        email = email.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            logger.LogDebug("Cloud sync credentials not configured (set RESTAURANTPOS_SEED_ADMIN_EMAIL/PASSWORD in .env.local).");
+            logger.LogWarning(
+                "Cloud auto sign-in skipped — set RESTAURANTPOS_SEED_ADMIN_EMAIL and RESTAURANTPOS_SEED_ADMIN_PASSWORD in POS\\.env.local.");
             return false;
         }
 
@@ -70,7 +72,11 @@ public sealed class CloudSessionBootstrap(
 
     private static (string Email, string Password) ResolveCredentials(DesktopOptions desktop)
     {
-        // Neon/.env sync credentials always win over demo auto-login (Development appsettings).
+        if (desktop.DemoAutoSignIn && NeonEnvFileLoader.UsesLocalDevelopmentDataStore)
+        {
+            return (desktop.DemoLoginEmail, desktop.DemoLoginPassword);
+        }
+
         if (!string.IsNullOrWhiteSpace(desktop.CloudSyncEmail) && !string.IsNullOrWhiteSpace(desktop.CloudSyncPassword))
         {
             return (

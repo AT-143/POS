@@ -93,7 +93,14 @@ public sealed class BillingViewModelTests
             new StubNavigation(),
             new PosSalesModeService(),
             new StubLocalSettings(),
+            new StubReceiptPrint(),
             new StubLocalBillArchive());
+    }
+
+    private sealed class StubReceiptPrint : IReceiptPrintService
+    {
+        public ReceiptPrintResult PrintReceipt(string jobTitle, string markedUpBody, int paperWidthMm, bool openPreviewOnFailure = true) =>
+            new(true, "Printed (test).", false);
     }
 
     private sealed class StubLocalSettings : IDesktopLocalSettingsStore
@@ -117,6 +124,9 @@ public sealed class BillingViewModelTests
             };
             return assigned;
         }
+
+        public int PeekNextDailyTicketNumber() =>
+            Current.DailyTicketNext > 0 ? Current.DailyTicketNext : 1;
     }
 
     private sealed class StubTableOrderStore : ITableOrderStore
@@ -309,7 +319,10 @@ public sealed class BillingViewModelTests
             string orderType,
             IEnumerable<CartLineItem> lines,
             GstTaxSnapshot taxSnapshot,
-            bool? showGstBreakdown = null) => "bill-preview";
+            bool? showGstBreakdown = null,
+            string? paymentMethod = null,
+            decimal? cashReceived = null,
+            decimal? changeReturned = null) => "bill-preview";
     }
 
     private sealed class StubKotPreview : IKotPreviewService

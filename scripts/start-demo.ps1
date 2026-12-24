@@ -1,9 +1,16 @@
-param(
+﻿param(
     [switch]$SkipDocker
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
+
+# Prefer scripts\start-dev-local.ps1 for daily work — same behavior, clearer name.
+$env:RESTAURANTPOS_LOCAL_DATABASE_ONLY = "1"
+$localCloudDb = "Host=localhost;Port=5432;Database=restaurantpos_cloud;Username=restaurantpos;Password=dev_password_change_me"
+$env:ConnectionStrings__CloudDatabase = $localCloudDb
+Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:DATABASE_URL_UNPOOLED -ErrorAction SilentlyContinue
 
 if (-not $SkipDocker) {
     docker compose -f "$root\docker-compose.yml" up -d

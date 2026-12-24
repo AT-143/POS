@@ -47,6 +47,7 @@ public sealed class NavigationService(
             "dining" => serviceProvider.GetRequiredService<ViewModels.DiningAreaViewModel>(),
             "operations" => serviceProvider.GetRequiredService<ViewModels.OperationsViewModel>(),
             "reports" => serviceProvider.GetRequiredService<ViewModels.ReportsViewModel>(),
+            "expenses" => serviceProvider.GetRequiredService<ViewModels.ExpenseTrackerViewModel>(),
             "live" => serviceProvider.GetRequiredService<ViewModels.LiveViewViewModel>(),
             "appearance" => serviceProvider.GetRequiredService<ViewModels.AppearanceViewModel>(),
             "printer" => OpenOperationsReceiptPrinter(),

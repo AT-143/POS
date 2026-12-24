@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RestaurantPOS.Application.Abstractions;
 using RestaurantPOS.Application.Authorization;
 using RestaurantPOS.Contracts.Catalog;
+using RestaurantPOS.Contracts.Expenses;
 using RestaurantPOS.Contracts.Gst;
 using RestaurantPOS.Domain.Entities.Billing;
 using RestaurantPOS.Domain.Entities.Catalog;
@@ -251,10 +252,140 @@ public sealed class CloudBillsController(
         }));
     }
 
+    [HttpGet("{billNumber}")]
+    [Authorize(Policy = PermissionPolicies.BillsWrite)]
+    public async Task<ActionResult<BillDetailDto>> GetByBillNumber(
+        string billNumber,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantContext.OrganizationId is null || tenantContext.BranchId is null)
+        {
+            return Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(billNumber))
+        {
+            return BadRequest();
+        }
+
+        var normalized = billNumber.Trim();
+        var bill = await dbContext.Bills.AsNoTracking()
+            .Include(entry => entry.Payments)
+            .FirstOrDefaultAsync(
+                entry => entry.OrganizationId == tenantContext.OrganizationId
+                    && entry.BranchId == tenantContext.BranchId
+                    && entry.BillNumber == normalized
+                    && entry.IsFinalized,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (bill is null)
+        {
+            return NotFound();
+        }
+
+        var payment = bill.Payments.OrderByDescending(p => p.RecordedAtUtc).FirstOrDefault();
+        return Ok(new BillDetailDto(
+            bill.Id,
+            bill.BillNumber,
+            bill.TokenNumber,
+            bill.GrandTotal,
+            payment?.Method.ToString() ?? "Unknown",
+            bill.FinalizedAtUtc,
+            bill.TaxSnapshotJson,
+            bill.InvoiceTemplateSnapshotJson));
+    }
+
     [HttpPost("finalize")]
     [Authorize(Policy = PermissionPolicies.BillsWrite)]
     public async Task<ActionResult<FinalizeBillResponse>> Finalize(
         [FromBody] FinalizeBillRequest request,
         CancellationToken cancellationToken) =>
         Ok(await finalizationService.FinalizeAsync(request, cancellationToken).ConfigureAwait(false));
+}
+
+[ApiController]
+[Authorize]
+[Route("api/v1/expenses")]
+public sealed class CloudExpensesController(BranchDbContext dbContext, ITenantContext tenantContext) : ControllerBase
+{
+    [HttpPost]
+    [Authorize(Policy = PermissionPolicies.BillsWrite)]
+    public async Task<ActionResult<ExpenseDto>> Create(
+        [FromBody] CreateExpenseRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (tenantContext.OrganizationId is null || tenantContext.BranchId is null)
+        {
+            return BadRequest("Branch context is required.");
+        }
+
+        if (request.Amount <= 0)
+        {
+            return BadRequest("Amount must be greater than zero.");
+        }
+
+        var exists = await dbContext.Expenses
+            .AnyAsync(expense => expense.Id == request.Id, cancellationToken)
+            .ConfigureAwait(false);
+        if (exists)
+        {
+            var existing = await dbContext.Expenses
+                .AsNoTracking()
+                .FirstAsync(expense => expense.Id == request.Id, cancellationToken)
+                .ConfigureAwait(false);
+            return Ok(new ExpenseDto(
+                existing.Id,
+                existing.Category,
+                existing.Description,
+                existing.Amount,
+                existing.ExpenseDateUtc,
+                request.Vendor));
+        }
+
+        var entity = new Expense
+        {
+            Id = request.Id,
+            OrganizationId = tenantContext.OrganizationId.Value,
+            BranchId = tenantContext.BranchId.Value,
+            Category = request.Category.Trim(),
+            Description = request.Description.Trim(),
+            Amount = request.Amount,
+            ExpenseDateUtc = request.ExpenseDateUtc,
+        };
+
+        dbContext.Expenses.Add(entity);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new ExpenseDto(
+            entity.Id,
+            entity.Category,
+            entity.Description,
+            entity.Amount,
+            entity.ExpenseDateUtc,
+            request.Vendor));
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.BillsWrite)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        if (tenantContext.BranchId is null)
+        {
+            return BadRequest();
+        }
+
+        var entity = await dbContext.Expenses
+            .FirstOrDefaultAsync(
+                expense => expense.Id == id && expense.BranchId == tenantContext.BranchId,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (entity is null)
+        {
+            return NotFound();
+        }
+
+        dbContext.Expenses.Remove(entity);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return NoContent();
+    }
 }

@@ -16,12 +16,13 @@ public sealed class AuthService(
 {
     public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var user = await dbContext.Users
             .Include(entity => entity.UserRoles)
             .ThenInclude(entity => entity.Role)
             .ThenInclude(entity => entity.RolePermissions)
             .ThenInclude(entity => entity.Permission)
-            .FirstOrDefaultAsync(entity => entity.Email == request.Email && entity.IsActive, cancellationToken)
+            .FirstOrDefaultAsync(entity => entity.Email == normalizedEmail && entity.IsActive, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new UnauthorizedAccessException("Invalid credentials.");
 

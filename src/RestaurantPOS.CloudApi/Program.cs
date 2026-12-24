@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using RestaurantPOS.Application.Configuration;
 using RestaurantPOS.Application.DependencyInjection;
@@ -39,10 +40,14 @@ if (!app.Environment.IsEnvironment("Testing"))
                 await using var scope = app.Services.CreateAsyncScope();
                 var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CloudDbSeed");
                 var seedOptions = scope.ServiceProvider.GetRequiredService<IOptions<CloudSeedOptions>>().Value;
-                await CloudDbSeed.SeedAsync(
-                        scope.ServiceProvider.GetRequiredService<CloudDbContext>(),
-                        logger,
-                        seedOptions)
+                var cloudDb = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+                var hostEnvironment = scope.ServiceProvider.GetRequiredService<IHostEnvironment>();
+                await CloudDbSeed.SeedAsync(cloudDb, logger, seedOptions).ConfigureAwait(false);
+                await CloudDbSeed.SyncDevelopmentAdminPasswordAsync(
+                        cloudDb,
+                        seedOptions,
+                        hostEnvironment.IsDevelopment(),
+                        logger)
                     .ConfigureAwait(false);
                 await BranchDbSeed.SeedAsync(scope.ServiceProvider.GetRequiredService<BranchDbContext>(), logger).ConfigureAwait(false);
             }

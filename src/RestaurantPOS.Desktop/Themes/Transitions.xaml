@@ -71,6 +71,8 @@
 
     <Style x:Key="PaymentScrimStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource OverlayScrimBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="Opacity" Value="0" />
         <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>

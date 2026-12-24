@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using RestaurantPOS.Desktop.Configuration;
 using RestaurantPOS.Desktop.Models;
 using RestaurantPOS.Desktop.Services;
+using RestaurantPOS.Gst;
 using RestaurantPOS.Desktop.Views;
 
 namespace RestaurantPOS.Desktop.ViewModels;
@@ -17,27 +18,36 @@ public sealed partial class OperationsViewModel : ViewModelBase
     private readonly ICloudCatalogSyncService _catalogSync;
     private readonly IMenuCatalogExcelService _menuExcel;
     private readonly IOperationsBillPreviewBuilder _previewBuilder;
+    private readonly ICloudBillingClient _cloudBilling;
+    private readonly IBillPreviewService _billPreview;
     private readonly DesktopOptions _options;
     private readonly IDesktopLocalSettingsStore _localSettings;
+    private readonly IReceiptPrintService _receiptPrint;
     private readonly SettingsViewModel _receiptPrinterSettings;
 
     public OperationsViewModel(
         DemoActivityStore demoActivity,
         IOperationsBillPreviewBuilder previewBuilder,
+        ICloudBillingClient cloudBilling,
+        IBillPreviewService billPreview,
         ILocalCatalogRepository catalog,
         ICloudCatalogSyncService catalogSync,
         IOptions<DesktopOptions> options,
         IMenuCatalogExcelService menuExcel,
         IDesktopLocalSettingsStore localSettings,
+        IReceiptPrintService receiptPrint,
         SettingsViewModel receiptPrinterSettings)
     {
         RecentBills = demoActivity.RecentBills;
         _previewBuilder = previewBuilder;
+        _cloudBilling = cloudBilling;
+        _billPreview = billPreview;
         _catalog = catalog;
         _catalogSync = catalogSync;
         _options = options.Value;
         _menuExcel = menuExcel;
         _localSettings = localSettings;
+        _receiptPrint = receiptPrint;
         _receiptPrinterSettings = receiptPrinterSettings;
         _catalog.CatalogChanged += OnCatalogChanged;
         _ = LoadCatalogAsync();
@@ -180,6 +190,7 @@ public sealed partial class OperationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowBackButton));
         OnPropertyChanged(nameof(ShowScreenHeaderDetails));
         StatusMessage = string.Empty;
+        OnPropertyChanged(nameof(CurrentScreen));
 
         if (value is OperationsManagementScreen.MenuList
             or OperationsManagementScreen.Categories
@@ -637,15 +648,16 @@ public sealed partial class OperationsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ViewBill(DemoBillSummary? bill)
+    private async Task ViewBillAsync(DemoBillSummary? bill)
     {
         if (bill is null)
         {
             return;
         }
 
-        var body = ResolvePreviewText(bill);
-        PrintPreviewWindow.ShowModal($"Bill {bill.BillNumber}", body, _localSettings.Current.BillPaperWidthMm);
+        var body = await ResolvePreviewTextAsync(bill).ConfigureAwait(true);
+        var result = _receiptPrint.PrintReceipt($"Bill {bill.BillNumber}", body, _localSettings.Current.BillPaperWidthMm);
+        StatusMessage = result.Success ? $"Reprinted bill {bill.BillNumber}." : result.Message;
     }
 
     private void OnCatalogChanged() => _ = LoadCatalogAsync();
@@ -717,12 +729,21 @@ public sealed partial class OperationsViewModel : ViewModelBase
               ?? Categories.FirstOrDefault();
     }
 
-    private string ResolvePreviewText(DemoBillSummary bill)
+    private async Task<string> ResolvePreviewTextAsync(DemoBillSummary bill)
     {
         var regenerated = _previewBuilder.TryBuild(bill, ShowGstOnViewBill);
         if (!string.IsNullOrWhiteSpace(regenerated))
         {
             return regenerated;
+        }
+
+        if (UseCloudCatalog)
+        {
+            var fromCloud = await TryBuildPreviewFromCloudAsync(bill).ConfigureAwait(true);
+            if (!string.IsNullOrWhiteSpace(fromCloud))
+            {
+                return fromCloud;
+            }
         }
 
         if (ShowGstOnViewBill)
@@ -743,6 +764,39 @@ public sealed partial class OperationsViewModel : ViewModelBase
         }
 
         return BuildFallbackPreview(bill, ShowGstOnViewBill);
+    }
+
+    private async Task<string?> TryBuildPreviewFromCloudAsync(DemoBillSummary bill)
+    {
+        try
+        {
+            var detail = await _cloudBilling.GetBillDetailAsync(bill.BillNumber).ConfigureAwait(true);
+            if (detail is null || string.IsNullOrWhiteSpace(detail.TaxSnapshotJson))
+            {
+                return null;
+            }
+
+            var snapshot = GstTaxSnapshotSerializer.Deserialize(detail.TaxSnapshotJson);
+            if (snapshot is null)
+            {
+                return null;
+            }
+
+            return _billPreview.BuildInvoicePreview(
+                detail.BillNumber,
+                detail.TokenNumber ?? bill.TokenNumber,
+                customerName: null,
+                cashierName: _options.CashierName,
+                orderType: "Takeaway",
+                lines: [],
+                snapshot,
+                ShowGstOnViewBill,
+                detail.PaymentMethod);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string BuildFallbackPreview(DemoBillSummary bill, bool withGst)

@@ -122,6 +122,42 @@ public static class CloudDbSeed
             options.AdminEmail);
     }
 
+    /// <summary>
+    /// In Development, keep the seeded admin password aligned with <c>.env.local</c> so desktop auto sign-in works after password changes.
+    /// </summary>
+    public static async Task SyncDevelopmentAdminPasswordAsync(
+        CloudDbContext dbContext,
+        CloudSeedOptions seedOptions,
+        bool isDevelopment,
+        ILogger logger,
+        CancellationToken cancellationToken = default)
+    {
+        if (!isDevelopment || IsSqlite(dbContext) || string.IsNullOrWhiteSpace(seedOptions.AdminPassword))
+        {
+            return;
+        }
+
+        var email = seedOptions.AdminEmail.Trim().ToLowerInvariant();
+        var user = await dbContext.Users
+            .FirstOrDefaultAsync(entity => entity.Email == email, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            logger.LogDebug("No cloud user {Email} to sync — Neon seed may not have run yet.", email);
+            return;
+        }
+
+        if (BCrypt.Net.BCrypt.Verify(seedOptions.AdminPassword, user.PasswordHash))
+        {
+            return;
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedOptions.AdminPassword);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        logger.LogInformation("Development admin password synced from .env.local for {Email}.", email);
+    }
+
     private static CloudSeedOptions? ResolveSeedOptions(CloudSeedOptions configured, bool isSqlite, ILogger logger)
     {
         if (!string.IsNullOrWhiteSpace(configured.AdminPassword))

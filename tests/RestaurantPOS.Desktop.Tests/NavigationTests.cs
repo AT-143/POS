@@ -18,6 +18,7 @@ public sealed class NavigationTests
     [InlineData("billing", typeof(BillingViewModel))]
     [InlineData("operations", typeof(OperationsViewModel))]
     [InlineData("reports", typeof(ReportsViewModel))]
+    [InlineData("expenses", typeof(ExpenseTrackerViewModel))]
     [InlineData("live", typeof(LiveViewViewModel))]
     [InlineData("dining", typeof(DiningAreaViewModel))]
     public void NavigateTo_Returns_ExpectedViewModel(string route, Type expectedType)
@@ -57,12 +58,15 @@ public sealed class NavigationTests
         services.AddSingleton<IAuthClient, NavigationStubAuth>();
         services.AddSingleton<IApiSession, ApiSession>();
         services.AddSingleton<IAnalyticsClient, NavigationStubAnalytics>();
+        services.AddSingleton<IBranchBillArchiveSyncService, NavigationStubBranchBillSync>();
         services.AddSingleton<IDesktopLocalSettingsStore, NavigationStubLocalSettings>();
         services.AddSingleton<ICloudCatalogSyncService, NavigationStubCatalogSync>();
         services.AddSingleton<ICloudBillSyncService, NavigationStubBillSync>();
+        services.AddSingleton<ICloudSessionBootstrap, NavigationStubSessionBootstrap>();
         services.AddSingleton<IBranchKotSyncService, NavigationStubKotSync>();
         services.AddSingleton<ILocalBillArchiveService, NavigationStubBillArchive>();
         services.AddSingleton<IThermalReceiptPrintService, ThermalReceiptPrintService>();
+        services.AddSingleton<IReceiptPrintService, ReceiptPrintService>();
         services.AddSingleton<IUiThemeService, UiThemeService>();
         services.AddSingleton<DemoActivityStore>();
         services.AddSingleton<ICloudBillingClient, NavigationStubCloudBilling>();
@@ -103,16 +107,24 @@ public sealed class NavigationTests
         services.AddSingleton<IMenuCatalogExcelService, NavigationStubMenuExcel>();
         services.AddSingleton<IOperationsBillPreviewBuilder, NavigationStubOperationsPreview>();
         services.AddSingleton<IAnalyticsClient, NavigationStubAnalytics>();
+        services.AddSingleton<IBranchBillArchiveSyncService, NavigationStubBranchBillSync>();
         services.AddSingleton<IDesktopLocalSettingsStore, NavigationStubLocalSettings>();
         services.AddSingleton<ICloudCatalogSyncService, NavigationStubCatalogSync>();
         services.AddSingleton<ICloudBillSyncService, NavigationStubBillSync>();
+        services.AddSingleton<ICloudSessionBootstrap, NavigationStubSessionBootstrap>();
         services.AddSingleton<IBranchKotSyncService, NavigationStubKotSync>();
         services.AddSingleton<ILocalBillArchiveService, NavigationStubBillArchive>();
         services.AddSingleton<IThermalReceiptPrintService, ThermalReceiptPrintService>();
+        services.AddSingleton<IReceiptPrintService, ReceiptPrintService>();
         services.AddSingleton<IUiThemeService, UiThemeService>();
         services.AddSingleton<BillingViewModel>();
         services.AddTransient<OperationsViewModel>();
         services.AddTransient<ReportsViewModel>();
+        services.AddSingleton<ILocalExpenseStore, NavigationStubExpenseStore>();
+        services.AddSingleton<IBranchExpenseClient, NavigationStubBranchExpense>();
+        services.AddSingleton<ICloudExpenseClient, NavigationStubCloudExpense>();
+        services.AddSingleton<ICloudExpenseSyncService, NavigationStubCloudExpenseSync>();
+        services.AddTransient<ExpenseTrackerViewModel>();
         services.AddTransient<LiveViewViewModel>();
         services.AddTransient<DiningAreaViewModel>();
         services.AddTransient<SettingsViewModel>();
@@ -134,6 +146,11 @@ public sealed class NavigationTests
     private sealed class NavigationStubBillSync : ICloudBillSyncService
     {
         public Task<int> DrainPendingBillsAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+    }
+
+    private sealed class NavigationStubSessionBootstrap : ICloudSessionBootstrap
+    {
+        public Task<bool> EnsureSignedInAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
     private sealed class NavigationStubKotSync : IBranchKotSyncService
@@ -168,6 +185,8 @@ public sealed class NavigationTests
         }
 
         public int ReserveNextDailyTicketNumber() => 1;
+
+        public int PeekNextDailyTicketNumber() => 1;
     }
 
     private sealed class NavigationStubLocalCatalog : ILocalCatalogRepository
@@ -325,7 +344,10 @@ public sealed class NavigationTests
             string orderType,
             IEnumerable<CartLineItem> lines,
             RestaurantPOS.Gst.Models.GstTaxSnapshot taxSnapshot,
-            bool? showGstBreakdown = null) => "preview";
+            bool? showGstBreakdown = null,
+            string? paymentMethod = null,
+            decimal? cashReceived = null,
+            decimal? changeReturned = null) => "preview";
     }
 
     private sealed class NavigationStubKotPreview : IKotPreviewService
@@ -339,13 +361,76 @@ public sealed class NavigationTests
             bool isIncremental = false) => "kot";
     }
 
+    private sealed class NavigationStubBranchBillSync : IBranchBillArchiveSyncService
+    {
+        public Task<int> PushUnsyncedBillsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
+    }
+
+    private sealed class NavigationStubExpenseStore : ILocalExpenseStore
+    {
+        public Task<ExpenseRecord> AddAsync(ExpenseRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult(record);
+
+        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<ExpenseRecord>> ListBetweenLocalDatesAsync(
+            DateOnly startLocalInclusive,
+            DateOnly endLocalInclusive,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ExpenseRecord>>([]);
+
+        public Task<IReadOnlyList<ExpenseRecord>> ListUnsyncedToBranchAsync(int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ExpenseRecord>>([]);
+
+        public Task<IReadOnlyList<ExpenseRecord>> ListUnsyncedToCloudAsync(int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ExpenseRecord>>([]);
+
+        public Task MarkSyncedToBranchAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task MarkSyncedToCloudAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<int> CountAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+        public Task<IReadOnlyList<ExpenseRecord>> ListPagedAsync(
+            int pageIndex,
+            int pageSize,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ExpenseRecord>>([]);
+    }
+
+    private sealed class NavigationStubBranchExpense : IBranchExpenseClient
+    {
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<bool> PushAsync(ExpenseRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+
+    private sealed class NavigationStubCloudExpense : ICloudExpenseClient
+    {
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<bool> PushAsync(ExpenseRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+
+    private sealed class NavigationStubCloudExpenseSync : ICloudExpenseSyncService
+    {
+        public Task<int> PushUnsyncedAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+    }
+
     private sealed class NavigationStubAnalytics : IAnalyticsClient
     {
-        public Task<AnalyticsReportDto?> GetReportAsync(AnalyticsQueryRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult<AnalyticsReportDto?>(null);
+        public Task<AnalyticsClientResult<AnalyticsReportDto>> GetReportAsync(
+            AnalyticsQueryRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(AnalyticsClientResult<AnalyticsReportDto>.Fail("stub"));
 
-        public Task<AnalyticsExportResult?> ExportAsync(AnalyticsExportRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult<AnalyticsExportResult?>(null);
+        public Task<AnalyticsClientResult<AnalyticsExportResult>> ExportAsync(
+            AnalyticsExportRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(AnalyticsClientResult<AnalyticsExportResult>.Fail("stub"));
     }
 
     private sealed class NavigationStubAuth : IAuthClient
@@ -374,6 +459,11 @@ public sealed class NavigationTests
             int take = 100,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<RestaurantPOS.Contracts.Catalog.BillSummaryDto>>([]);
+
+        public Task<RestaurantPOS.Contracts.Catalog.BillDetailDto?> GetBillDetailAsync(
+            string billNumber,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<RestaurantPOS.Contracts.Catalog.BillDetailDto?>(null);
     }
 
     private sealed class NavigationStubCloudCatalog : ICloudCatalogClient

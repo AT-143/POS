@@ -150,7 +150,7 @@ public sealed class EmbeddedServerLauncherHostedService(
     {
         File.WriteAllText(logPath, $"[{DateTimeOffset.UtcNow:u}] Starting {executable}{Environment.NewLine}");
 
-        if (!useEmbeddedSqlite)
+        if (!useEmbeddedSqlite && NeonEnvFileLoader.ShouldLoadNeonEnvFile)
         {
             NeonEnvFileLoader.TryApplyProcessEnvironment(AppContext.BaseDirectory);
         }
@@ -174,9 +174,13 @@ public sealed class EmbeddedServerLauncherHostedService(
             startInfo.Environment["Testing__SqliteDatabasePath"] = sqlitePath;
             startInfo.Environment["RESTAURANTPOS_EMBEDDED"] = "1";
         }
-        else
+        else if (NeonEnvFileLoader.ShouldLoadNeonEnvFile)
         {
             CopyNeonEnvironmentTo(startInfo.Environment);
+        }
+        else
+        {
+            startInfo.Environment["RESTAURANTPOS_LOCAL_DATABASE_ONLY"] = "1";
         }
 
         var process = Process.Start(startInfo);

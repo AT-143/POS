@@ -1,72 +1,64 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using RestaurantPOS.Contracts.Analytics;
 
 namespace RestaurantPOS.Desktop.Services;
 
-public interface IAnalyticsClient
+public readonly record struct AnalyticsClientResult<T>(bool Success, T? Data, string? ErrorMessage)
 {
-    Task<AnalyticsReportDto?> GetReportAsync(AnalyticsQueryRequest request, CancellationToken cancellationToken = default);
+    public static AnalyticsClientResult<T> Ok(T data) => new(true, data, null);
 
-    Task<AnalyticsExportResult?> ExportAsync(AnalyticsExportRequest request, CancellationToken cancellationToken = default);
+    public static AnalyticsClientResult<T> Fail(string message) => new(false, default, message);
 }
 
-public sealed class AnalyticsClient(IHttpClientFactory httpClientFactory, IApiSession session) : IAnalyticsClient
+public interface IAnalyticsClient
 {
-    public async Task<AnalyticsReportDto?> GetReportAsync(AnalyticsQueryRequest request, CancellationToken cancellationToken = default)
+    Task<AnalyticsClientResult<AnalyticsReportDto>> GetReportAsync(
+        AnalyticsQueryRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<AnalyticsClientResult<AnalyticsExportResult>> ExportAsync(
+        AnalyticsExportRequest request,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Reports from local <c>pos-local.db</c> (completed bills + expenses); cloud ingest is best-effort when online.</summary>
+public sealed class AnalyticsClient(
+    ILocalAnalyticsReportService localAnalytics,
+    ILocalAnalyticsExportService localExport,
+    ICloudBillLocalIngestService cloudIngest) : IAnalyticsClient
+{
+    public async Task<AnalyticsClientResult<AnalyticsReportDto>> GetReportAsync(
+        AnalyticsQueryRequest request,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var client = CreateClient();
-            var response = await client.PostAsJsonAsync("/api/v1/analytics/report", request, cancellationToken).ConfigureAwait(false);
-            return response.IsSuccessStatusCode
-                ? await response.Content.ReadFromJsonAsync<AnalyticsReportDto>(cancellationToken).ConfigureAwait(false)
-                : null;
+            _ = await cloudIngest.TryIngestRecentCloudBillsAsync(cancellationToken).ConfigureAwait(false);
+            var report = await localAnalytics.GetReportAsync(request, cancellationToken).ConfigureAwait(false);
+            return AnalyticsClientResult<AnalyticsReportDto>.Ok(report);
         }
-        catch (HttpRequestException)
+        catch (OperationCanceledException)
         {
-            return null;
+            return AnalyticsClientResult<AnalyticsReportDto>.Fail("Analytics request timed out.");
         }
-        catch (TaskCanceledException)
+        catch (Exception ex)
         {
-            return null;
+            return AnalyticsClientResult<AnalyticsReportDto>.Fail($"Local analytics error: {ex.Message}");
         }
     }
 
-    public async Task<AnalyticsExportResult?> ExportAsync(AnalyticsExportRequest request, CancellationToken cancellationToken = default)
+    public async Task<AnalyticsClientResult<AnalyticsExportResult>> ExportAsync(
+        AnalyticsExportRequest request,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var client = CreateClient();
-            var response = await client.PostAsJsonAsync("/api/v1/analytics/export", request, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            var fileName = response.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? "report.csv";
-            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
-            return new AnalyticsExportResult(fileName, contentType, bytes);
+            var report = await localAnalytics.GetReportAsync(request.Query, cancellationToken).ConfigureAwait(false);
+            var file = localExport.Export(request, report);
+            return AnalyticsClientResult<AnalyticsExportResult>.Ok(file);
         }
-        catch (HttpRequestException)
+        catch (Exception ex)
         {
-            return null;
+            return AnalyticsClientResult<AnalyticsExportResult>.Fail($"Export failed: {ex.Message}");
         }
-        catch (TaskCanceledException)
-        {
-            return null;
-        }
-    }
-
-    private HttpClient CreateClient()
-    {
-        var client = httpClientFactory.CreateClient("BranchApi");
-        if (session.IsAuthenticated)
-        {
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        }
-
-        return client;
     }
 }

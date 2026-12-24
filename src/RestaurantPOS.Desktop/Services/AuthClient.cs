@@ -10,7 +10,8 @@ public sealed class AuthClient(IHttpClientFactory httpClientFactory) : IAuthClie
         try
         {
             var client = httpClientFactory.CreateClient("CloudApi");
-            var response = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password), cancellationToken)
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var response = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(normalizedEmail, password), cancellationToken)
                 .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)

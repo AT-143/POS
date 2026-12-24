@@ -3,72 +3,78 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:models="clr-namespace:RestaurantPOS.Desktop.Models"
              Background="Transparent">
-    <DockPanel Margin="24">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
-                <Button Content="Refresh" MinHeight="44" MinWidth="120" Style="{StaticResource NavButtonStyle}"
-                        Command="{Binding RefreshCommand}" />
-                <TextBlock VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource TextMutedBrush}"
-                           Text="{Binding StatusMessage}" TextWrapping="Wrap" />
-            </StackPanel>
-        </StackPanel>
+    <Grid Margin="16,12,16,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Tables}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="4" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type models:TableOrderSummary}">
-                        <Button Margin="8" MinHeight="200" Style="{StaticResource TableCardButtonStyle}"
-                                Command="{Binding DataContext.OpenTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}">
-                            <StackPanel HorizontalAlignment="Stretch">
-                                <TextBlock Text="{Binding TableNumber, StringFormat='Table {0}'}" FontSize="22" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{DynamicResource TextMutedBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Available — tap to seat" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsOccupied}" Value="True">
-                                                <Setter Property="Text" Value="In service" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <StackPanel Margin="0,10,0,0">
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsOccupied}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
-                                           Text="{Binding ItemCount, StringFormat={}{0} items}" />
-                                <TextBlock FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-                                           Text="{Binding GrandTotal, StringFormat={}{0:C}}" />
-                            </StackPanel>
-                            <ItemsControl ItemsSource="{Binding ItemNames}" Margin="0,10,0,0" MaxHeight="72">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
-    </DockPanel>
+            <Border Grid.Row="0" Background="{DynamicResource BgPrimaryBrush}" CornerRadius="12" Padding="14,12"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Refresh" MinHeight="44" MinWidth="120" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding RefreshCommand}" />
+                    <TextBlock VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource TextMutedBrush}"
+                               Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Tables}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type models:TableOrderSummary}">
+                            <Button Margin="8" MinHeight="200" Style="{StaticResource TableCardButtonStyle}"
+                                    Command="{Binding DataContext.OpenTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel HorizontalAlignment="Stretch">
+                                    <TextBlock Text="{Binding TableNumber, StringFormat='Table {0}'}" FontSize="22" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{DynamicResource TextMutedBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Available — tap to seat" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOccupied}" Value="True">
+                                                        <Setter Property="Text" Value="In service" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <StackPanel Margin="0,10,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOccupied}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                                   Text="{Binding ItemCount, StringFormat={}{0} items}" />
+                                        <TextBlock FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+                                                   Text="{Binding GrandTotal, Converter={StaticResource InrCurrencyConverter}}" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding ItemNames}" Margin="0,10,0,0" MaxHeight="72">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+    </Grid>
 </UserControl>

@@ -34,6 +34,8 @@ public static class InfrastructureServiceCollectionExtensions
                 services.AddScoped<IInvoiceTemplateService, InvoiceTemplateService>();
                 services.AddScoped<IAuthService, AuthService>();
                 services.AddScoped<CloudTenancyService>();
+                services.AddScoped<IAnalyticsService, BranchAnalyticsService>();
+                services.AddScoped<IAnalyticsExportService, AnalyticsExportService>();
                 break;
             case InfrastructureDbProfile.Branch:
                 RegisterDatabase<BranchDbContext>(services, configuration, "BranchDatabase");

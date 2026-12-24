@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RestaurantPOS.Analytics\RestaurantPOS.Analytics.csproj" />
     <ProjectReference Include="..\RestaurantPOS.Application\RestaurantPOS.Application.csproj" />
     <ProjectReference Include="..\RestaurantPOS.Contracts\RestaurantPOS.Contracts.csproj" />
     <ProjectReference Include="..\RestaurantPOS.Gst\RestaurantPOS.Gst.csproj" />
