@@ -55,49 +55,14 @@ public partial class PrintPreviewWindow : Window
 
     private void OnPrintClick(object sender, RoutedEventArgs e)
     {
-        if (TryThermalPrint(out var thermalMessage))
+        var coordinator = new ReceiptPrintService(_thermalPrint, _localSettings);
+        if (coordinator.TryDirectThermalPrint(_markedUpBody, _paperWidthMm, out _, out var thermalMessage))
         {
             StatusText.Text = thermalMessage;
             return;
         }
 
         PrintViaWindowsDialog();
-    }
-
-    private bool TryThermalPrint(out string message)
-    {
-        message = string.Empty;
-        var settings = _localSettings.Current;
-        if (!settings.UseEscPosThermalPrint)
-        {
-            return false;
-        }
-
-        var printerName = settings.ThermalPrinterName?.Trim();
-        if (string.IsNullOrWhiteSpace(printerName))
-        {
-            return false;
-        }
-
-        var installed = _thermalPrint.ListInstalledPrinters();
-        if (!installed.Any(name => string.Equals(name, printerName, StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
-
-        if (IsGenericOfficePrinter(printerName))
-        {
-            return false;
-        }
-
-        var result = _thermalPrint.TryPrintRaw(_markedUpBody, _paperWidthMm, printerName);
-        if (!result.Success)
-        {
-            return false;
-        }
-
-        message = result.Message;
-        return true;
     }
 
     private void PrintViaWindowsDialog()
@@ -131,27 +96,13 @@ public partial class PrintPreviewWindow : Window
             return "Print opens Windows printer dialog (PDF or any printer). Set TVS under Receipt printer for direct thermal.";
         }
 
-        var printerName = settings.ThermalPrinterName?.Trim();
         var installed = _thermalPrint.ListInstalledPrinters();
-        if (!string.IsNullOrWhiteSpace(printerName)
-            && installed.Any(name => string.Equals(name, printerName, StringComparison.OrdinalIgnoreCase))
-            && !IsGenericOfficePrinter(printerName))
+        var printerName = ThermalPrinterDiscovery.ResolveReceiptPrinterName(settings.ThermalPrinterName, installed);
+        if (!string.IsNullOrWhiteSpace(printerName))
         {
             return $"Print sends to {printerName}. If that fails, the Windows print dialog opens.";
         }
 
         return "TVS not connected — Print uses Windows dialog (e.g. Microsoft Print to PDF).";
-    }
-
-    private static bool IsGenericOfficePrinter(string printerName)
-    {
-        if (printerName.Contains("PDF", StringComparison.OrdinalIgnoreCase)
-            || printerName.Contains("OneNote", StringComparison.OrdinalIgnoreCase)
-            || printerName.Contains("XPS", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return false;
     }
 }

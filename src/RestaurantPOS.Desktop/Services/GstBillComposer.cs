@@ -46,7 +46,7 @@ public sealed class GstBillComposer(
             registration = GstRegistrationStatus.Unregistered;
         }
 
-        return IndianGstCalculator.Calculate(new GstBillCalculationRequest
+        var snapshot = IndianGstCalculator.Calculate(new GstBillCalculationRequest
         {
             InvoiceDiscountAmount = discountAmount,
             PlaceOfSupplyStateCode = desktop.PlaceOfSupplyStateCode,
@@ -67,5 +67,39 @@ public sealed class GstBillComposer(
                 TaxProfile = line.TaxProfile,
             }).ToList(),
         });
+
+        return ApplyRupeeRoundOff(snapshot);
+    }
+
+    private static GstTaxSnapshot ApplyRupeeRoundOff(GstTaxSnapshot snapshot)
+    {
+        var (payable, roundOff) = IndianMoney.RoundBillToRupee(snapshot.GrandTotal);
+        if (roundOff == 0)
+        {
+            return snapshot;
+        }
+
+        return new GstTaxSnapshot
+        {
+            SchemaVersion = snapshot.SchemaVersion,
+            CalculatedAtUtc = snapshot.CalculatedAtUtc,
+            DocumentType = snapshot.DocumentType,
+            JurisdictionMode = snapshot.JurisdictionMode,
+            Gstin = snapshot.Gstin,
+            BranchStateCode = snapshot.BranchStateCode,
+            PlaceOfSupplyStateCode = snapshot.PlaceOfSupplyStateCode,
+            SubtotalBeforeDiscount = snapshot.SubtotalBeforeDiscount,
+            DiscountTotal = snapshot.DiscountTotal,
+            TaxableValueTotal = snapshot.TaxableValueTotal,
+            CgstTotal = snapshot.CgstTotal,
+            SgstTotal = snapshot.SgstTotal,
+            IgstTotal = snapshot.IgstTotal,
+            CessTotal = snapshot.CessTotal,
+            TaxTotal = snapshot.TaxTotal,
+            GrandTotal = payable,
+            RoundOffAmount = roundOff,
+            DiscountAllocatedBeforeTax = snapshot.DiscountAllocatedBeforeTax,
+            Lines = snapshot.Lines,
+        };
     }
 }

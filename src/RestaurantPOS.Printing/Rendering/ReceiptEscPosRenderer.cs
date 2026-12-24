@@ -23,6 +23,15 @@ public static class ReceiptEscPosRenderer
                 continue;
             }
 
+            var dimLine = rawLine.StartsWith("__", StringComparison.Ordinal)
+                && rawLine.EndsWith("__", StringComparison.Ordinal)
+                && rawLine.Length > 4;
+            if (dimLine)
+            {
+                builder.TextLine(rawLine[2..^2]);
+                continue;
+            }
+
             var plain = rawLine.Replace("**", string.Empty, StringComparison.Ordinal);
             var hasBoldMarker = rawLine.Contains("**", StringComparison.Ordinal);
 

@@ -48,6 +48,19 @@ The embedded **cloud** child process reads `.env.local` from the install tree (w
 - Refresh env after branch changes: `neon env pull`
 - First cloud start runs EF **cloud + branch** migrations against Neon and seeds demo org/menu if empty.
 
+## Local development (safe — no live Neon data)
+
+**Do not point dev at production:** In `Development`, POS **does not** load `.env.local` (Neon) unless you set `RESTAURANTPOS_ALLOW_NEON_IN_DEV=1`. Use Docker Postgres + local Cloud API instead.
+
+For local Postgres only:
+
+```powershell
+cd "e:\new Adi proj\POS"
+.\scripts\start-dev-local.ps1
+```
+
+That sets `RESTAURANTPOS_LOCAL_DATABASE_ONLY=1`, starts Docker Postgres, Cloud API (5031), Branch API (5030, SQLite), and the WPF POS. Demo login: `admin@demo.local` / `Password123!`.
+
 ## Local infrastructure
 
 Start PostgreSQL for development:

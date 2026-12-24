@@ -8,7 +8,6 @@ using RestaurantPOS.Desktop.Models;
 using RestaurantPOS.Contracts.Gst;
 using RestaurantPOS.Contracts.Printing;
 using RestaurantPOS.Desktop.Services;
-using RestaurantPOS.Desktop.Views;
 using RestaurantPOS.Gst;
 using RestaurantPOS.Gst.Models;
 
@@ -35,6 +34,7 @@ public sealed partial class BillingViewModel : ViewModelBase
     private readonly INavigationService _navigation;
     private readonly IPosSalesModeService _salesMode;
     private readonly IDesktopLocalSettingsStore _localSettings;
+    private readonly IReceiptPrintService _receiptPrint;
     private readonly ILocalBillArchiveService _billArchive;
     private int? _lastLoadedTableNumber;
     private GstTaxSnapshot? _taxSnapshot;
@@ -62,6 +62,7 @@ public sealed partial class BillingViewModel : ViewModelBase
         INavigationService navigation,
         IPosSalesModeService salesMode,
         IDesktopLocalSettingsStore localSettings,
+        IReceiptPrintService receiptPrint,
         ILocalBillArchiveService billArchive)
     {
         _catalogService = catalogService;
@@ -84,6 +85,7 @@ public sealed partial class BillingViewModel : ViewModelBase
         _navigation = navigation;
         _salesMode = salesMode;
         _localSettings = localSettings;
+        _receiptPrint = receiptPrint;
         _billArchive = billArchive;
         _salesMode.ModeChanged += (_, _) => NotifySalesMode();
         _layout.LayoutChanged += (_, _) =>
@@ -155,8 +157,8 @@ public sealed partial class BillingViewModel : ViewModelBase
 
     public double CartPanelWidth =>
         IsTableService
-            ? (_layout.IsWideLayout ? 480 : 420)
-            : (_layout.IsWideLayout ? 400 : 340);
+            ? (_layout.IsWideLayout ? 500 : 420)
+            : (_layout.IsWideLayout ? 400 : 360);
 
     public bool IsTableService => _tableSession.ActiveTableNumber is not null;
 
@@ -241,6 +243,9 @@ public sealed partial class BillingViewModel : ViewModelBase
     private decimal _grandTotal;
 
     [ObservableProperty]
+    private decimal _roundOffAmount;
+
+    [ObservableProperty]
     private string _documentType = "TaxInvoice";
 
     [ObservableProperty]
@@ -253,9 +258,45 @@ public sealed partial class BillingViewModel : ViewModelBase
     private string _paymentMethod = "Cash";
 
     [ObservableProperty]
+    private decimal _cashReceivedAmount;
+
+    [ObservableProperty]
     private bool _isGstEnabled = true;
 
-    partial void OnSelectedCategoryChanged(CategoryItem? value) => ApplyProductFilter();
+    public bool ShowCashTenderPanel =>
+        string.Equals(PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase);
+
+    public decimal ChangeDue =>
+        ShowCashTenderPanel ? Math.Max(0, CashReceivedAmount - GrandTotal) : 0;
+
+    public bool CanConfirmPayment =>
+        !ShowCashTenderPanel || CashReceivedAmount >= GrandTotal;
+
+    public string CashMinimumHint => $"Enter at least {IndianMoney.Format(GrandTotal)} for cash.";
+
+    partial void OnCashReceivedAmountChanged(decimal value) => NotifyPaymentTender();
+
+    partial void OnPaymentMethodChanged(string value) => NotifyPaymentTender();
+
+    private void NotifyPaymentTender()
+    {
+        OnPropertyChanged(nameof(ShowCashTenderPanel));
+        OnPropertyChanged(nameof(ChangeDue));
+        OnPropertyChanged(nameof(CanConfirmPayment));
+        OnPropertyChanged(nameof(CashMinimumHint));
+        CompletePaymentCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnSelectedCategoryChanged(CategoryItem? value)
+    {
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            SearchText = string.Empty;
+            return;
+        }
+
+        ApplyProductFilter();
+    }
 
     partial void OnOrderTypeChanged(PosOrderType value)
     {
@@ -313,7 +354,12 @@ public sealed partial class BillingViewModel : ViewModelBase
 
         RecalculateTotals();
         StatusMessage = $"Added {product.Name}";
+        SearchText = string.Empty;
+        MenuSearchFocusRequested?.Invoke();
     }
+
+    /// <summary>View focuses the menu search box for rapid keyboard entry.</summary>
+    public event Action? MenuSearchFocusRequested;
 
     [RelayCommand]
     private void IncreaseQty(CartLineItem? line)
@@ -348,6 +394,18 @@ public sealed partial class BillingViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void RemoveCartLine(CartLineItem? line)
+    {
+        if (line is null)
+        {
+            return;
+        }
+
+        CartLines.Remove(line);
+        RecalculateTotals();
+    }
+
+    [RelayCommand]
     private void ClearCart()
     {
         CartLines.Clear();
@@ -358,6 +416,9 @@ public sealed partial class BillingViewModel : ViewModelBase
         AssignNewBillNumbers();
         StatusMessage = "Cart cleared";
     }
+
+    [RelayCommand]
+    private void NewOrder() => ClearCart();
 
     [RelayCommand]
     private async Task HoldOrderAsync()
@@ -423,16 +484,33 @@ public sealed partial class BillingViewModel : ViewModelBase
             return;
         }
 
-        StatusMessage = await SendKotForCurrentCartAsync(showPreviewModal: true, isPaymentUpdate: false).ConfigureAwait(true);
+        StatusMessage = await SendKotForCurrentCartAsync(printKitchenTicket: true, isPaymentUpdate: false).ConfigureAwait(true);
     }
 
     [RelayCommand]
     private void SetPaymentMethod(string? method)
     {
+        if (string.IsNullOrWhiteSpace(method))
+        {
+            return;
+        }
+
+        PaymentMethod = method;
+        if (string.Equals(method, "Cash", StringComparison.OrdinalIgnoreCase) && CashReceivedAmount <= 0)
+        {
+            CashReceivedAmount = 0;
+        }
+    }
+
+    [RelayCommand]
+    private async Task QuickPayAsync(string? method)
+    {
         if (!string.IsNullOrWhiteSpace(method))
         {
             PaymentMethod = method;
         }
+
+        await CompletePaymentAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -446,29 +524,28 @@ public sealed partial class BillingViewModel : ViewModelBase
     {
         if (CartLines.Count == 0)
         {
-            StatusMessage = "Add items to preview the bill";
+            StatusMessage = "Add items before printing the bill";
             return;
         }
 
-        var snapshot = _gstBillComposer.Calculate(CartLines, DiscountAmount);
-        var text = _billPreview.BuildInvoicePreview(
-            BillNumber,
-            TokenNumber,
-            OptionalCustomerName,
-            CashierName,
-            OrderType.ToString(),
-            CartLines,
-            snapshot);
-        PrintPreviewWindow.ShowModal($"Bill {BillNumber}", text, _localSettings.Current.BillPaperWidthMm);
-        StatusMessage = "Bill print preview";
+        PaymentMethod = "Cash";
+        CashReceivedAmount = 0;
+        IsPaymentPanelOpen = true;
+        NotifyPaymentTender();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanConfirmPayment))]
     private async Task CompletePaymentAsync()
     {
         if (CartLines.Count == 0)
         {
             StatusMessage = "Cart is empty";
+            return;
+        }
+
+        if (ShowCashTenderPanel && CashReceivedAmount < GrandTotal)
+        {
+            StatusMessage = $"Enter cash received (minimum {GrandTotal:C})";
             return;
         }
 
@@ -478,9 +555,16 @@ public sealed partial class BillingViewModel : ViewModelBase
         var paidTotal = GrandTotal;
 
         var cloudBillSaved = false;
+        var branchBillSaved = false;
         if (_apiSession.IsAuthenticated)
         {
             var finalizeRequest = BuildFinalizeRequest();
+            branchBillSaved = await _branchBilling.FinalizeAsync(finalizeRequest).ConfigureAwait(true) is not null;
+            if (!branchBillSaved)
+            {
+                StatusMessage = "Branch bill save failed — Reports may be missing this sale until synced.";
+            }
+
             if (_options.UseCloudMenuAndBills)
             {
                 cloudBillSaved = await _cloudBilling.FinalizeAsync(finalizeRequest).ConfigureAwait(true) is not null;
@@ -491,39 +575,32 @@ public sealed partial class BillingViewModel : ViewModelBase
             }
             else
             {
-                cloudBillSaved = await _branchBilling.FinalizeAsync(finalizeRequest).ConfigureAwait(true) is not null;
-                if (!cloudBillSaved)
-                {
-                    StatusMessage = "Payment recorded locally — branch finalize failed (show preview anyway).";
-                }
+                cloudBillSaved = branchBillSaved;
             }
         }
 
         var lines = CartLines.ToList();
         var snapshotWithGst = _gstBillComposer.Calculate(lines, DiscountAmount, applyGst: true, forceRegisteredGst: true);
         var snapshotWithoutGst = _gstBillComposer.Calculate(lines, DiscountAmount, applyGst: false);
-        var previewWithGst = _billPreview.BuildInvoicePreview(
+        var previewWithGst = BuildInvoicePreview(
             paidBillNumber,
             paidToken,
-            OptionalCustomerName,
-            CashierName,
-            OrderType.ToString(),
             lines,
             snapshotWithGst,
             showGstBreakdown: true);
-        var previewWithoutGst = _billPreview.BuildInvoicePreview(
+        var previewWithoutGst = BuildInvoicePreview(
             paidBillNumber,
             paidToken,
-            OptionalCustomerName,
-            CashierName,
-            OrderType.ToString(),
             lines,
             snapshotWithoutGst,
             showGstBreakdown: false);
         var preview = IsGstEnabled ? previewWithGst : previewWithoutGst;
-        PrintPreviewWindow.ShowModal($"Bill {paidBillNumber} — paid", preview, _localSettings.Current.BillPaperWidthMm);
+        var printResult = _receiptPrint.PrintReceipt(
+            $"Bill {paidBillNumber} — paid",
+            preview,
+            _localSettings.Current.BillPaperWidthMm);
 
-        var kotStatus = await SendKotForCurrentCartAsync(showPreviewModal: false, isPaymentUpdate: true).ConfigureAwait(true);
+        var kotStatus = await SendKotForCurrentCartAsync(printKitchenTicket: false, isPaymentUpdate: true).ConfigureAwait(true);
 
         var replay = JsonSerializer.Serialize(new DemoBillReplayData
         {
@@ -535,6 +612,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             DiscountAmount = DiscountAmount,
             Lines = lines,
         });
+        var taxSnapshotJson = _taxSnapshot is null ? null : GstTaxSnapshotSerializer.Serialize(_taxSnapshot);
         var summary = new DemoBillSummary(
             paidBillNumber,
             paidToken,
@@ -544,7 +622,8 @@ public sealed partial class BillingViewModel : ViewModelBase
             previewWithGst,
             previewWithGst,
             previewWithoutGst,
-            replay);
+            replay,
+            taxSnapshotJson);
         _demoActivity.RecordBill(
             paidBillNumber,
             paidToken,
@@ -553,7 +632,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             previewWithGst,
             previewWithoutGst,
             replay);
-        await _billArchive.SaveCompletedBillAsync(summary, cloudBillSaved).ConfigureAwait(true);
+        await _billArchive.SaveCompletedBillAsync(summary, cloudBillSaved, branchBillSaved).ConfigureAwait(true);
 
         if (_options.UseCloudMenuAndBills && _apiSession.IsAuthenticated && !cloudBillSaved)
         {
@@ -585,17 +664,31 @@ public sealed partial class BillingViewModel : ViewModelBase
             await _tableOrderStore.ClearAsync(tableNumber).ConfigureAwait(true);
             _tableSession.ClearSession();
             ClearCartCommand.Execute(null);
-            StatusMessage = $"Table {tableNumber} cleared after bill — {paidTotal:C} via {PaymentMethod}. {kotStatus}";
+            StatusMessage = BuildPaidStatusMessage(paidTotal, PaymentMethod, printResult, kotStatus, $"Table {tableNumber} cleared after bill");
             _navigation.NavigateTo("dining");
             NotifyCartPresentation();
             return;
         }
 
-        StatusMessage = $"Paid via {PaymentMethod} — {paidTotal:C}. {kotStatus}";
+        StatusMessage = BuildPaidStatusMessage(paidTotal, PaymentMethod, printResult, kotStatus, null);
         ClearCartCommand.Execute(null);
     }
 
-    private async Task<string> SendKotForCurrentCartAsync(bool showPreviewModal, bool isPaymentUpdate)
+    private static string BuildPaidStatusMessage(
+        decimal paidTotal,
+        string paymentMethod,
+        ReceiptPrintResult printResult,
+        string kotStatus,
+        string? prefix)
+    {
+        var receiptPart = printResult.Success
+            ? "Receipt printed."
+            : printResult.Message;
+        var core = $"{prefix ?? $"Paid via {paymentMethod} — {paidTotal:C}"}. {receiptPart}";
+        return string.IsNullOrWhiteSpace(kotStatus) ? core : $"{core} {kotStatus}";
+    }
+
+    private async Task<string> SendKotForCurrentCartAsync(bool printKitchenTicket, bool isPaymentUpdate)
     {
         if (CartLines.Count == 0)
         {
@@ -626,7 +719,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             kotRequest.Lines,
             isIncremental: isPaymentUpdate);
 
-        if (showPreviewModal)
+        if (printKitchenTicket)
         {
             var kotPreviewText = _kotPreview.BuildKotPreview(
                 demoTicket.TicketNumber,
@@ -635,7 +728,14 @@ public sealed partial class BillingViewModel : ViewModelBase
                 OrderType.ToString(),
                 CartLines,
                 isPaymentUpdate);
-            PrintPreviewWindow.ShowModal($"KOT {demoTicket.TicketNumber}", kotPreviewText, _localSettings.Current.BillPaperWidthMm);
+            var kotPrint = _receiptPrint.PrintReceipt(
+                $"KOT {demoTicket.TicketNumber}",
+                kotPreviewText,
+                _localSettings.Current.BillPaperWidthMm);
+            if (!kotPrint.Success)
+            {
+                return kotPrint.Message;
+            }
         }
 
         if (_apiSession.IsAuthenticated)
@@ -656,6 +756,29 @@ public sealed partial class BillingViewModel : ViewModelBase
 
     private static string? AppendPaymentNote(string? notes) =>
         string.IsNullOrWhiteSpace(notes) ? "PAID" : $"{notes.Trim()} · PAID";
+
+    private string BuildInvoicePreview(
+        string billNumber,
+        string tokenNumber,
+        IEnumerable<CartLineItem> lines,
+        GstTaxSnapshot taxSnapshot,
+        bool showGstBreakdown)
+    {
+        decimal? cashReceived = ShowCashTenderPanel ? CashReceivedAmount : null;
+        decimal? changeReturned = ShowCashTenderPanel ? ChangeDue : null;
+        return _billPreview.BuildInvoicePreview(
+            billNumber,
+            tokenNumber,
+            OptionalCustomerName,
+            CashierName,
+            OrderType.ToString(),
+            lines,
+            taxSnapshot,
+            showGstBreakdown: showGstBreakdown,
+            paymentMethod: PaymentMethod,
+            cashReceived: cashReceived,
+            changeReturned: changeReturned);
+    }
 
     private FinalizeBillRequest BuildFinalizeRequest() =>
         new(
@@ -813,7 +936,9 @@ public sealed partial class BillingViewModel : ViewModelBase
             SgstTotal = 0;
             IgstTotal = 0;
             GrandTotal = 0;
+            RoundOffAmount = 0;
             _ = PersistTableOrderAsync();
+            NotifyPaymentTender();
             return;
         }
 
@@ -824,9 +949,12 @@ public sealed partial class BillingViewModel : ViewModelBase
         SgstTotal = _taxSnapshot.SgstTotal;
         IgstTotal = _taxSnapshot.IgstTotal;
         GrandTotal = _taxSnapshot.GrandTotal;
+        RoundOffAmount = _taxSnapshot.RoundOffAmount;
         DocumentType = _taxSnapshot.DocumentType.ToString();
         _ = PersistTableOrderAsync();
         NotifyCartPresentation();
+        NotifyPaymentTender();
+        OnPropertyChanged(nameof(CashMinimumHint));
     }
 
     private void AssignNewBillNumbers()
@@ -897,6 +1025,8 @@ public sealed partial class BillingViewModel : ViewModelBase
             OrderType = PosOrderType.Takeaway;
             StatusMessage = "Takeaway billing";
         }
+
+        MenuSearchFocusRequested?.Invoke();
     }
 
     private async Task LoadTableOrderAsync(int tableNumber)
@@ -911,6 +1041,7 @@ public sealed partial class BillingViewModel : ViewModelBase
             AssignNewBillNumbers();
             RecalculateTotals();
             StatusMessage = $"Table {tableNumber} — add items";
+            MenuSearchFocusRequested?.Invoke();
             return;
         }
 
@@ -925,6 +1056,7 @@ public sealed partial class BillingViewModel : ViewModelBase
 
         RecalculateTotals();
         StatusMessage = $"Table {tableNumber} — {CartLines.Count} line(s)";
+        MenuSearchFocusRequested?.Invoke();
     }
 
     private async Task PersistTableOrderAsync()

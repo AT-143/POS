@@ -31,38 +31,10 @@ public sealed partial class DiningAreaViewModel : ViewModelBase
             }
         };
 
-        _salesMode.ModeChanged += (_, _) => NotifySalesMode();
         _ = RefreshAsync();
-        NotifySalesMode();
     }
-
-    public bool IsDiningSalesMode => _salesMode.Mode == PosSalesMode.Dining;
-
-    public bool IsTakeawaySalesMode => _salesMode.Mode == PosSalesMode.Takeaway;
 
     public ObservableCollection<TableOrderSummary> Tables { get; } = [];
-
-    private void NotifySalesMode()
-    {
-        OnPropertyChanged(nameof(IsDiningSalesMode));
-        OnPropertyChanged(nameof(IsTakeawaySalesMode));
-    }
-
-    [RelayCommand]
-    private void SetSalesMode(string mode)
-    {
-        if (!Enum.TryParse<PosSalesMode>(mode, out var parsed))
-        {
-            return;
-        }
-
-        _salesMode.SetMode(parsed);
-        if (parsed == PosSalesMode.Takeaway)
-        {
-            _tableSession.ClearSession();
-            _navigation.NavigateTo("billing");
-        }
-    }
 
     [ObservableProperty]
     private string _statusMessage = "Tap a table to add items and print the bill when guests leave.";

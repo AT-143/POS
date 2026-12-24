@@ -16,7 +16,10 @@ public interface IBillPreviewService
         string orderType,
         IEnumerable<CartLineItem> lines,
         GstTaxSnapshot taxSnapshot,
-        bool? showGstBreakdown = null);
+        bool? showGstBreakdown = null,
+        string? paymentMethod = null,
+        decimal? cashReceived = null,
+        decimal? changeReturned = null);
 }
 
 public sealed class BillPreviewService(
@@ -32,7 +35,10 @@ public sealed class BillPreviewService(
         string orderType,
         IEnumerable<CartLineItem> lines,
         GstTaxSnapshot taxSnapshot,
-        bool? showGstBreakdown = null)
+        bool? showGstBreakdown = null,
+        string? paymentMethod = null,
+        decimal? cashReceived = null,
+        decimal? changeReturned = null)
     {
         _ = lines;
         var desktop = options.Value;
@@ -41,7 +47,7 @@ public sealed class BillPreviewService(
         {
             RestaurantName = desktop.RestaurantDisplayName,
             Address = desktop.RestaurantAddress,
-            Gstin = showGst ? desktop.Gstin : null,
+            Gstin = desktop.Gstin,
             CustomerName = customerName,
             OrderType = orderType,
             CashierName = cashierName,
@@ -50,6 +56,9 @@ public sealed class BillPreviewService(
             TaxSnapshot = taxSnapshot,
             PaperWidthMm = localSettings.Current.BillPaperWidthMm,
             ShowTaxBreakdown = showGst,
+            PaymentMethod = paymentMethod,
+            CashReceived = cashReceived,
+            ChangeReturned = changeReturned,
         });
     }
 }

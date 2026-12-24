@@ -86,6 +86,12 @@ public static partial class ReceiptMarkup
                 LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             };
 
+            if (TryAddDimLine(paragraph, rawLine, document.FontFamily))
+            {
+                document.Blocks.Add(paragraph);
+                continue;
+            }
+
             var useBold = emphasizeBold && ShouldEmphasizeLine(rawLine);
             if (useBold)
             {
@@ -156,6 +162,26 @@ public static partial class ReceiptMarkup
 
     private static string StripBold(string line) =>
         line.Replace("**", string.Empty, StringComparison.Ordinal);
+
+    private static bool TryAddDimLine(Paragraph paragraph, string rawLine, FontFamily fontFamily)
+    {
+        var match = DimLineRegex().Match(rawLine);
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        paragraph.Inlines.Add(new Run(match.Groups[1].Value)
+        {
+            FontFamily = fontFamily,
+            FontSize = ThermalReceiptLayout.BodyFontSize - 1.75,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+        });
+        return true;
+    }
+
+    [GeneratedRegex(@"^__(.+?)__$")]
+    private static partial Regex DimLineRegex();
 
     private static IEnumerable<(string Text, bool Bold)> ParseSegments(string line)
     {

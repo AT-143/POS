@@ -53,3 +53,14 @@ public sealed record BillSummaryDto(
     decimal GrandTotal,
     string PaymentMethod,
     DateTimeOffset? FinalizedAtUtc);
+
+/// <summary>Enough data to render a thermal/GST bill preview on any terminal (from Neon).</summary>
+public sealed record BillDetailDto(
+    Guid Id,
+    string BillNumber,
+    string? TokenNumber,
+    decimal GrandTotal,
+    string PaymentMethod,
+    DateTimeOffset? FinalizedAtUtc,
+    string TaxSnapshotJson,
+    string? InvoiceTemplateSnapshotJson);

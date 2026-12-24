@@ -16,7 +16,13 @@
             <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <conv:FontScaleToLayoutTransformConverter x:Key="FontScaleTransformConverter" />
             <conv:CategoryEmojiConverter x:Key="CategoryEmojiConverter" />
+            <conv:MenuCategoryStripeBrushConverter x:Key="MenuCategoryStripeBrushConverter" />
+            <conv:ViewportColumnsWidthConverter x:Key="ViewportColumnsWidthConverter" />
+            <conv:InrCurrencyConverter x:Key="InrCurrencyConverter" />
             <conv:EnumMatchToVisibilityConverter x:Key="EnumMatchToVisibilityConverter" />
+            <conv:AnalyticsDatePresetDisplayConverter x:Key="AnalyticsDatePresetDisplayConverter" />
+            <conv:AnalyticsComparisonDisplayConverter x:Key="AnalyticsComparisonDisplayConverter" />
+            <conv:ReportExportFormatDisplayConverter x:Key="ReportExportFormatDisplayConverter" />
 
             <DataTemplate DataType="{x:Type vm:BillingViewModel}">
                 <views:BillingView />
@@ -29,6 +35,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ReportsViewModel}">
                 <views:ReportsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ExpenseTrackerViewModel}">
+                <views:ExpenseTrackerView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:LiveViewViewModel}">
                 <views:LiveViewView />

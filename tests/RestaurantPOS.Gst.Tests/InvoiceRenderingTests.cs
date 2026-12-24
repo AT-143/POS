@@ -98,6 +98,19 @@ public sealed class InvoiceRenderingTests
         Assert.Contains("**Grand Total", text);
         Assert.Contains("**Thanks & Visit Again**", text);
 
+        var noTaxBreakdown = ThermalRestaurantBillPreviewBuilder.Build(new ThermalRestaurantBillPreviewBuilder.Request
+        {
+            RestaurantName = "Chittibabu Kodi Pulav",
+            Gstin = "37MNPK0223JIZI",
+            OrderType = "Pickup",
+            CashierName = "biller",
+            BillNumber = "BL-31",
+            TaxSnapshot = snapshot,
+            ShowTaxBreakdown = false,
+        });
+        Assert.Contains("GST IN: 37MNPK0223JIZI", noTaxBreakdown);
+        Assert.DoesNotContain("CGST@", noTaxBreakdown);
+
         var grandTotalLine = text.Split(Environment.NewLine).First(line => line.Contains("Grand Total", StringComparison.Ordinal));
         var plainGrandTotal = grandTotalLine.Replace("**", string.Empty, StringComparison.Ordinal);
         Assert.True(plainGrandTotal.Length <= 48, $"Grand total line too wide: '{plainGrandTotal}' ({plainGrandTotal.Length})");

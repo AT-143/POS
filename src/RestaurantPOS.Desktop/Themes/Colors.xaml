@@ -15,6 +15,8 @@
     <Color x:Key="BorderColor">#C5CDD9</Color>
     <Color x:Key="SuccessColor">#16A34A</Color>
     <Color x:Key="DangerColor">#DC2626</Color>
+    <Color x:Key="PossHeaderColor">#B91C1C</Color>
+    <Color x:Key="PossMenuTileColor">#E8EAED</Color>
 
     <SolidColorBrush x:Key="BgPrimaryBrush" Color="{StaticResource BgPrimaryColor}" />
     <SolidColorBrush x:Key="BgSecondaryBrush" Color="{StaticResource BgSecondaryColor}" />
@@ -27,6 +29,9 @@
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="PossHeaderBrush" Color="{StaticResource PossHeaderColor}" />
+    <SolidColorBrush x:Key="PossMenuTileBrush" Color="{StaticResource PossMenuTileColor}" />
+    <SolidColorBrush x:Key="OnPossHeaderForegroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
     <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="{StaticResource SurfaceElevatedColor}" />
     <SolidColorBrush x:Key="HoverSurfaceBrush" Color="{StaticResource HoverSurfaceColor}" />

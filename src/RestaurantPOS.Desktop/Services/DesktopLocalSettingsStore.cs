@@ -15,6 +15,9 @@ public interface IDesktopLocalSettingsStore
 
     /// <summary>Reserves the next token number for today (local time). Sequence restarts at 1 each calendar day.</summary>
     int ReserveNextDailyTicketNumber();
+
+    /// <summary>Next sequence value for today without consuming it (for ribbon display).</summary>
+    int PeekNextDailyTicketNumber();
 }
 
 public sealed class DesktopLocalSettingsStore : IDesktopLocalSettingsStore
@@ -59,16 +62,19 @@ public sealed class DesktopLocalSettingsStore : IDesktopLocalSettingsStore
         SettingsChanged?.Invoke();
     }
 
-    public int ReserveNextDailyTicketNumber()
+    public int PeekNextDailyTicketNumber()
     {
         var today = DateTime.Now.ToString("yyyy-MM-dd");
         var next = string.Equals(Current.DailyTicketDate, today, StringComparison.Ordinal)
             ? Current.DailyTicketNext
             : 1;
-        if (next < 1)
-        {
-            next = 1;
-        }
+        return next < 1 ? 1 : next;
+    }
+
+    public int ReserveNextDailyTicketNumber()
+    {
+        var today = DateTime.Now.ToString("yyyy-MM-dd");
+        var next = PeekNextDailyTicketNumber();
 
         var assigned = next;
         Save(new DesktopLocalSettings

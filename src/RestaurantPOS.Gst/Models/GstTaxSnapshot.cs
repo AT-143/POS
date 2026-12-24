@@ -37,6 +37,9 @@ public sealed class GstTaxSnapshot
 
     public decimal GrandTotal { get; init; }
 
+    /// <summary>Adjustment applied so <see cref="GrandTotal"/> is a whole rupee (paise round-off).</summary>
+    public decimal RoundOffAmount { get; init; }
+
     public bool DiscountAllocatedBeforeTax { get; init; }
 
     public IReadOnlyList<GstTaxSnapshotLine> Lines { get; init; } = [];

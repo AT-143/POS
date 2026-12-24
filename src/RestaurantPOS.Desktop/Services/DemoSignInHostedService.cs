@@ -11,8 +11,8 @@ public sealed class DemoSignInHostedService(
     DemoActivityStore demoActivity,
     ICloudBillingClient cloudBilling,
     ICloudCatalogSyncService catalogSync,
-    ILocalBillArchiveService billArchive,
     ICloudBillSyncService billSync,
+    ICloudExpenseSyncService expenseSync,
     IOptions<DesktopOptions> options,
     ILogger<DemoSignInHostedService> logger) : BackgroundService
 {
@@ -30,13 +30,12 @@ public sealed class DemoSignInHostedService(
             {
                 try
                 {
+                    await catalogSync.PullFromCloudAsync(stoppingToken).ConfigureAwait(false);
                     await catalogSync.DrainPendingAsync(stoppingToken).ConfigureAwait(false);
-                    await catalogSync.ReconcileLocalToCloudAsync(drainPendingFirst: false, stoppingToken)
-                        .ConfigureAwait(false);
                     await billSync.DrainPendingBillsAsync(stoppingToken).ConfigureAwait(false);
-                    await demoActivity.MergeFromCloudAndLocalAsync(cloudBilling, billArchive, stoppingToken)
-                        .ConfigureAwait(false);
-                    logger.LogInformation("Initial Neon sync finished without using Settings login.");
+                    await expenseSync.PushUnsyncedAsync(stoppingToken).ConfigureAwait(false);
+                    await demoActivity.ReloadFromCloudAsync(cloudBilling, stoppingToken).ConfigureAwait(false);
+                    logger.LogInformation("Initial Neon pull finished (menu + recent bills from cloud).");
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

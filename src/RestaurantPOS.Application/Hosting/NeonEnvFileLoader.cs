@@ -9,12 +9,41 @@ namespace RestaurantPOS.Application.Hosting;
 /// </summary>
 public static class NeonEnvFileLoader
 {
+    /// <summary>
+    /// When <c>RESTAURANTPOS_LOCAL_DATABASE_ONLY=1</c>, skip repo <c>.env.local</c> so
+    /// <c>appsettings</c> / explicit env vars (e.g. Docker Postgres) are used — never Neon/production.
+    /// </summary>
+    public static bool IsLocalDatabaseOnly =>
+        string.Equals(
+            Environment.GetEnvironmentVariable("RESTAURANTPOS_LOCAL_DATABASE_ONLY"),
+            "1",
+            StringComparison.Ordinal);
+
+    /// <summary>Opt-in to Neon / <c>.env.local</c> while <c>DOTNET_ENVIRONMENT=Development</c>.</summary>
+    public static bool AllowNeonInDevelopment =>
+        string.Equals(
+            Environment.GetEnvironmentVariable("RESTAURANTPOS_ALLOW_NEON_IN_DEV"),
+            "1",
+            StringComparison.Ordinal);
+
+    /// <summary>True when this process should use Docker/local Postgres and never load Neon URLs from <c>.env.local</c>.</summary>
+    public static bool UsesLocalDevelopmentDataStore =>
+        IsLocalDatabaseOnly || (IsDotNetDevelopmentEnvironment() && !AllowNeonInDevelopment);
+
+    /// <summary>Whether repo-root <c>.env.local</c> (Neon credentials) may be loaded into this process.</summary>
+    public static bool ShouldLoadNeonEnvFile => !UsesLocalDevelopmentDataStore;
+
     public static void ApplyTo(WebApplicationBuilder builder)
     {
         if (string.Equals(
                 Environment.GetEnvironmentVariable("RESTAURANTPOS_EMBEDDED"),
                 "1",
                 StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!ShouldLoadNeonEnvFile)
         {
             return;
         }
@@ -36,6 +65,11 @@ public static class NeonEnvFileLoader
     /// <summary>Loads repo-root <c>.env.local</c> into the current process (for embedded Cloud API child processes).</summary>
     public static bool TryApplyProcessEnvironment(string searchFromContentRoot)
     {
+        if (!ShouldLoadNeonEnvFile)
+        {
+            return false;
+        }
+
         var envPath = FindNeonEnvFile(searchFromContentRoot);
         if (envPath is null)
         {
@@ -59,6 +93,20 @@ public static class NeonEnvFileLoader
         }
 
         return true;
+    }
+
+    private static bool IsDotNetDevelopmentEnvironment()
+    {
+        foreach (var key in new[] { "DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT" })
+        {
+            var value = Environment.GetEnvironmentVariable(key);
+            if (string.Equals(value, "Development", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? ResolveNeonConnectionString()
@@ -89,6 +137,49 @@ public static class NeonEnvFileLoader
         {
             Environment.SetEnvironmentVariable(configurationKey, value);
         }
+    }
+
+    private static readonly string[] SyncCredentialEnvKeys =
+    [
+        "RESTAURANTPOS_SYNC_EMAIL",
+        "RESTAURANTPOS_SYNC_PASSWORD",
+        "RESTAURANTPOS_SEED_ADMIN_EMAIL",
+        "RESTAURANTPOS_SEED_ADMIN_PASSWORD",
+    ];
+
+    /// <summary>
+    /// Loads only cloud sign-in keys from repo <c>.env.local</c> (never Neon database URLs).
+    /// Safe in local Docker dev so reports and sync can auto-login without <c>RESTAURANTPOS_ALLOW_NEON_IN_DEV</c>.
+    /// </summary>
+    public static bool TryApplySyncCredentialsFromEnvFile(string searchFromContentRoot)
+    {
+        var envPath = FindNeonEnvFile(searchFromContentRoot);
+        if (envPath is null)
+        {
+            return false;
+        }
+
+        var applied = false;
+        foreach (var (key, value) in ReadEnvFile(envPath))
+        {
+            if (!SyncCredentialEnvKeys.Contains(key, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(key)))
+            {
+                Environment.SetEnvironmentVariable(key, value);
+                applied = true;
+            }
+        }
+
+        if (applied)
+        {
+            PromoteSeedEnvAliases();
+        }
+
+        return applied;
     }
 
     private static string? FindNeonEnvFile(string contentRoot)

@@ -8,9 +8,15 @@ public partial class ReportsView
 {
     private bool _initialLoadStarted;
 
-    public ReportsView() => InitializeComponent();
+    public ReportsView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) => TryStartInitialLoad();
+    }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e) => TryStartInitialLoad();
+
+    private void TryStartInitialLoad()
     {
         if (_initialLoadStarted || DataContext is not ReportsViewModel viewModel)
         {
@@ -18,6 +24,6 @@ public partial class ReportsView
         }
 
         _initialLoadStarted = true;
-        await viewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = viewModel.LoadCommand.ExecuteAsync(null);
     }
 }

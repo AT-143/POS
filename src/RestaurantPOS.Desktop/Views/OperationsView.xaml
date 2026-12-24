@@ -6,94 +6,31 @@
              Background="Transparent"
              VerticalAlignment="Stretch"
              HorizontalAlignment="Stretch">
-    <DockPanel Margin="20" LastChildFill="True">
-        <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,12">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" Margin="0,0,0,10" Padding="10,8" CornerRadius="10"
+                Background="{DynamicResource AccentMutedBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
             <Border.Style>
-                <Style TargetType="Border" BasedOn="{StaticResource PanelCardStyle}">
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible" />
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
-                            <Setter Property="Margin" Value="0,0,0,8" />
-                            <Setter Property="Padding" Value="12,10" />
+                        <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Content="← Back" Margin="0,0,12,0" MinHeight="36" Padding="12,6"
-                        Command="{Binding OpenHubCommand}" VerticalAlignment="Top">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowBackButton}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <StackPanel Grid.Column="1">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="{Binding ScreenTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4" />
-                    <TextBlock Text="{Binding ScreenSubtitle}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextMutedBrush}" FontSize="13" />
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12"
-                           Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
-                           VerticalAlignment="Center" Margin="0,0,0,0">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="False">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                                <Trigger Property="Text" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" Margin="0,8,0,0" FontSize="12"
-                           Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowScreenHeaderDetails}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                                <Trigger Property="Text" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource AccentSoftBrush}" FontSize="13" TextWrapping="Wrap" />
         </Border>
 
-        <Grid VerticalAlignment="Stretch">
+        <Grid Grid.Row="1" VerticalAlignment="Stretch">
         <!-- Hub -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=Hub}">
-            <StackPanel>
-                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
-                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,20" />
-                <UniformGrid Columns="3" Rows="2">
+            <UniformGrid Columns="3" Rows="2" VerticalAlignment="Top">
                     <Button Margin="6" MinHeight="88" Command="{Binding OpenMenuListCommand}"
                             Style="{StaticResource NavButtonStyle}" HorizontalContentAlignment="Left">
                         <StackPanel>
@@ -136,12 +73,11 @@
                             <TextBlock Text="TVS / thermal on this PC" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Button>
-                </UniformGrid>
-            </StackPanel>
+            </UniformGrid>
         </Border>
 
         <!-- Menu list -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=MenuList}">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -168,9 +104,11 @@
                 </Grid>
                 <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="12"
                            Foreground="{DynamicResource TextMutedBrush}" Text="{Binding MenuListFilterSummary}" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ListView ItemsSource="{Binding FilteredMenuProducts}" BorderThickness="0" Background="Transparent"
-                              VirtualizingPanel.IsVirtualizing="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView ItemsSource="{Binding FilteredMenuProducts}" BorderThickness="0" Background="Transparent"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.ScrollUnit="Pixel">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -203,7 +141,7 @@
                                 <GridViewColumn Header="Dine-in" Width="88">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DineInUnitPrice, StringFormat={}{0:C}}"
+                                            <TextBlock Text="{Binding DineInUnitPrice, Converter={StaticResource InrCurrencyConverter}}"
                                                        FontSize="13" VerticalAlignment="Center" />
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
@@ -211,7 +149,7 @@
                                 <GridViewColumn Header="Takeaway" Width="88">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding TakeawayUnitPrice, StringFormat={}{0:C}}"
+                                            <TextBlock Text="{Binding TakeawayUnitPrice, Converter={StaticResource InrCurrencyConverter}}"
                                                        FontSize="13" VerticalAlignment="Center" />
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
@@ -250,13 +188,12 @@
                                 </GridViewColumn>
                             </GridView>
                         </ListView.View>
-                    </ListView>
-                </ScrollViewer>
+                </ListView>
             </DockPanel>
         </Border>
 
         <!-- Categories -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=Categories}">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -267,6 +204,7 @@
                     <TextBlock DockPanel.Dock="Top" Text="Current categories" FontWeight="SemiBold" Margin="0,0,0,8" />
                     <ListBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryForRename}"
                              DisplayMemberPath="Name" BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
                              Background="{DynamicResource SurfaceElevatedBrush}" />
                 </DockPanel>
                 <StackPanel Grid.Column="1">
@@ -519,7 +457,7 @@
         </Border>
 
         <!-- Session orders -->
-        <Border Style="{StaticResource PanelCardStyle}"
+        <Border Style="{StaticResource PanelCardStyle}" VerticalAlignment="Stretch"
                 Visibility="{Binding CurrentScreen, Converter={StaticResource EnumMatchToVisibilityConverter}, ConverterParameter=SessionOrders}">
             <DockPanel LastChildFill="True">
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -536,32 +474,34 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <ListView ItemsSource="{Binding RecentBills}" BorderThickness="0" Background="Transparent">
-                        <ListView.View>
-                            <GridView>
-                                <GridViewColumn Header="Bill" Width="150" DisplayMemberBinding="{Binding BillNumber}" />
-                                <GridViewColumn Header="Token" Width="80" DisplayMemberBinding="{Binding TokenNumber}" />
-                                <GridViewColumn Header="Payment" Width="96" DisplayMemberBinding="{Binding PaymentMethod}" />
-                                <GridViewColumn Header="Total" Width="100" DisplayMemberBinding="{Binding GrandTotal, StringFormat={}{0:C}}" />
-                                <GridViewColumn Header="Time" Width="160" DisplayMemberBinding="{Binding CompletedAtUtc, StringFormat={}{0:g}}" />
-                                <GridViewColumn Header="" Width="120">
-                                    <GridViewColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="View bill" MinHeight="36" Padding="12,6"
-                                                    Style="{StaticResource NavButtonStyle}"
-                                                    HorizontalContentAlignment="Center"
-                                                    Command="{Binding DataContext.ViewBillCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}" />
-                                        </DataTemplate>
-                                    </GridViewColumn.CellTemplate>
-                                </GridViewColumn>
-                            </GridView>
-                        </ListView.View>
-                    </ListView>
-                </ScrollViewer>
+                <ListView ItemsSource="{Binding RecentBills}" BorderThickness="0" Background="Transparent"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.ScrollUnit="Pixel">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Bill" Width="150" DisplayMemberBinding="{Binding BillNumber}" />
+                            <GridViewColumn Header="Token" Width="80" DisplayMemberBinding="{Binding TokenNumber}" />
+                            <GridViewColumn Header="Payment" Width="96" DisplayMemberBinding="{Binding PaymentMethod}" />
+                            <GridViewColumn Header="Total" Width="100" DisplayMemberBinding="{Binding GrandTotal, StringFormat={}{0:C}}" />
+                            <GridViewColumn Header="Time" Width="160" DisplayMemberBinding="{Binding CompletedAtUtc, StringFormat={}{0:g}}" />
+                            <GridViewColumn Header="" Width="120">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="View bill" MinHeight="36" Padding="12,6"
+                                                Style="{StaticResource NavButtonStyle}"
+                                                HorizontalContentAlignment="Center"
+                                                Command="{Binding DataContext.ViewBillCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
             </DockPanel>
         </Border>
         </Grid>
-    </DockPanel>
+    </Grid>
 </UserControl>
