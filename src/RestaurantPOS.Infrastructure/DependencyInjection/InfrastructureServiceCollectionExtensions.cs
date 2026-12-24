@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RestaurantPOS.Application.Abstractions;
+using RestaurantPOS.Infrastructure.Services.Dining;
+using RestaurantPOS.Infrastructure.Services.Waiters;
 using RestaurantPOS.Domain.Common;
 using RestaurantPOS.Infrastructure.Persistence;
 using RestaurantPOS.Infrastructure.Security;
@@ -43,6 +45,8 @@ public static class InfrastructureServiceCollectionExtensions
                 services.AddScoped<IBillFinalizationService, BillFinalizationService>();
                 services.AddScoped<IInvoiceTemplateService, InvoiceTemplateService>();
                 services.AddScoped<KotRoutingService>();
+                services.AddScoped<IBranchTableOrderService, BranchTableOrderService>();
+                services.AddSingleton<IWaiterPresenceService, WaiterPresenceService>();
                 services.AddScoped<Application.Abstractions.Printing.IKotWorkflowService, KotWorkflowService>();
                 services.AddScoped<Application.Abstractions.Printing.IPrintQueueService, PrintQueueService>();
                 services.AddSingleton<IPrinterTransport, TcpRawPrinterTransport>();

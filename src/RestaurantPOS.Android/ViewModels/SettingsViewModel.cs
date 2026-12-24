@@ -14,12 +14,16 @@ namespace RestaurantPOS.Android.ViewModels;
 public partial class SettingsViewModel(
     IOptions<MobileClientOptions> options,
     IDeviceSettingsService settings,
+    IMobileApiEndpoints endpoints,
     IBranchPosApiClient branchApi,
     IMobilePrintService printService,
     IApiSession session) : ObservableObject
 {
     [ObservableProperty]
     private string _branchApiUrl = options.Value.BranchApiBaseUrl;
+
+    [ObservableProperty]
+    private string _cloudApiUrl = options.Value.CloudApiBaseUrl;
 
     [ObservableProperty]
     private string _bluetoothMac = string.Empty;
@@ -33,11 +37,18 @@ public partial class SettingsViewModel(
     [ObservableProperty]
     private string _statusMessage = string.Empty;
 
+    public async Task InitializeAsync()
+    {
+        await endpoints.LoadFromDeviceSettingsAsync().ConfigureAwait(false);
+        BranchApiUrl = endpoints.BranchApiBaseUrl;
+        CloudApiUrl = endpoints.CloudApiBaseUrl;
+    }
+
     [RelayCommand]
     private async Task SaveUrlsAsync()
     {
-        await settings.SetAsync("branch_api_url", BranchApiUrl).ConfigureAwait(false);
-        StatusMessage = "Saved. Restart app to apply API base URLs.";
+        await endpoints.SaveAsync(BranchApiUrl, CloudApiUrl).ConfigureAwait(false);
+        StatusMessage = "Branch and Cloud URLs saved.";
     }
 
     [RelayCommand]

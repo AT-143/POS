@@ -31,6 +31,30 @@ public sealed class AuthService(
             throw new UnauthorizedAccessException("Invalid credentials.");
         }
 
+        return await IssueTokensForUserAsync(user, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<LoginResponse> IssueLanAccessAsync(CancellationToken cancellationToken = default)
+    {
+        var user = await dbContext.Users
+            .Include(entity => entity.UserRoles)
+            .ThenInclude(entity => entity.Role)
+            .ThenInclude(entity => entity.RolePermissions)
+            .ThenInclude(entity => entity.Permission)
+            .Where(entity => entity.IsActive)
+            .OrderBy(entity => entity.Email == "admin@demo.local" ? 0 : 1)
+            .ThenBy(entity => entity.Email)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("No active user in cloud database.");
+
+        return await IssueTokensForUserAsync(user, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<LoginResponse> IssueTokensForUserAsync(
+        Domain.Entities.Identity.UserAccount user,
+        CancellationToken cancellationToken)
+    {
         var permissions = user.UserRoles
             .SelectMany(entity => entity.Role.RolePermissions)
             .Select(entity => entity.Permission.Code)
@@ -44,16 +68,15 @@ public sealed class AuthService(
             permissions);
 
         var refreshToken = jwtTokenService.GenerateRefreshToken();
-        var refreshEntity = new Domain.Entities.Identity.RefreshToken
+        dbContext.RefreshTokens.Add(new Domain.Entities.Identity.RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
             TokenHash = jwtTokenService.HashToken(refreshToken),
             CreatedAtUtc = DateTimeOffset.UtcNow,
             ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(jwtOptions.Value.RefreshTokenDays),
-        };
+        });
 
-        dbContext.RefreshTokens.Add(refreshEntity);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return new LoginResponse(

@@ -16,7 +16,8 @@ public partial class SetupViewModel(
     ITenancyApiClient tenancyApi,
     IAuthApiClient authApi,
     IApiSession session,
-    IDeviceSettingsService settings) : ObservableObject
+    IDeviceSettingsService settings,
+    IMobileApiEndpoints endpoints) : ObservableObject
 {
     [ObservableProperty]
     private string _branchApiUrl = options.Value.BranchApiBaseUrl;
@@ -37,6 +38,13 @@ public partial class SetupViewModel(
     private BranchDto? _selectedBranch;
 
     public IList<BranchDto> Branches { get; } = [];
+
+    public async Task InitializeAsync()
+    {
+        await endpoints.LoadFromDeviceSettingsAsync().ConfigureAwait(false);
+        BranchApiUrl = endpoints.BranchApiBaseUrl;
+        CloudApiUrl = endpoints.CloudApiBaseUrl;
+    }
 
     [RelayCommand]
     private async Task LoadBranchesAsync()
@@ -84,8 +92,7 @@ public partial class SetupViewModel(
     [RelayCommand]
     private async Task SaveAndContinueAsync()
     {
-        await settings.SetAsync("branch_api_url", BranchApiUrl).ConfigureAwait(false);
-        await settings.SetAsync("cloud_api_url", CloudApiUrl).ConfigureAwait(false);
+        await endpoints.SaveAsync(BranchApiUrl, CloudApiUrl).ConfigureAwait(false);
 
         if (SelectedBranch is not null)
         {
@@ -93,7 +100,7 @@ public partial class SetupViewModel(
             await settings.SetAsync("branch_id", SelectedBranch.Id.ToString()).ConfigureAwait(false);
         }
 
-        StatusMessage = "Saved. Restart the app if you changed API URLs.";
+        StatusMessage = "API URLs saved.";
 
         if (Application.Current?.Windows.Count > 0)
         {

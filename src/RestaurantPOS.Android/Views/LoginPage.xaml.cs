@@ -9,4 +9,13 @@ public partial class LoginPage : ContentPage
         BindingContext = viewModel;
         InitializeComponent();
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is LoginViewModel vm)
+        {
+            _ = vm.InitializeAsync();
+        }
+    }
 }

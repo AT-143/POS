@@ -9,6 +9,8 @@ public interface IAuthApiClient
 {
     Task<LoginResponse?> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
 
+    Task<LoginResponse?> IssueLanAccessAsync(CancellationToken cancellationToken = default);
+
     Task<DeviceRegistrationResponse?> RegisterDeviceAsync(DeviceRegistrationRequest request, CancellationToken cancellationToken = default);
 }
 
@@ -24,6 +26,16 @@ public sealed class AuthApiClient(IHttpClientFactory httpClientFactory) : IAuthA
 
         var client = httpClientFactory.CreateClient("CloudApi");
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", request, cancellationToken).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    public async Task<LoginResponse?> IssueLanAccessAsync(CancellationToken cancellationToken = default)
+    {
+        var client = httpClientFactory.CreateClient("CloudApi");
+        var response = await client.PostAsync("/api/v1/auth/lan-access", content: null, cancellationToken)
+            .ConfigureAwait(false);
         return response.IsSuccessStatusCode
             ? await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken).ConfigureAwait(false)
             : null;

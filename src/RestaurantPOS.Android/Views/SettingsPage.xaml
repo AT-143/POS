@@ -5,8 +5,10 @@
              Title="Settings">
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="10">
-            <Label Text="Branch API (restart after change)" FontAttributes="Bold" />
-            <Entry Text="{Binding BranchApiUrl}" />
+            <Label Text="Branch API" FontAttributes="Bold" />
+            <Entry Text="{Binding BranchApiUrl}" Keyboard="Url" />
+            <Label Text="Cloud API" FontAttributes="Bold" />
+            <Entry Text="{Binding CloudApiUrl}" Keyboard="Url" />
             <Button Text="Save URLs" Command="{Binding SaveUrlsCommand}" />
             <Label Text="LAN printer test" FontAttributes="Bold" />
             <Entry Placeholder="Host" Text="{Binding LanPrinterHost}" />

@@ -6,7 +6,7 @@ namespace RestaurantPOS.CloudApi.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public sealed class AuthController(IAuthService authService) : ControllerBase
+public sealed class AuthController(IAuthService authService, IWebHostEnvironment environment) : ControllerBase
 {
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
@@ -46,4 +46,24 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         [FromBody] DeviceRegistrationRequest request,
         CancellationToken cancellationToken) =>
         Ok(await authService.RegisterDeviceAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>LAN waiter/mobile: no password when branch + cloud APIs are on the same trusted Wi‑Fi (Development).</summary>
+    [HttpPost("lan-access")]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<LoginResponse>> LanAccess(CancellationToken cancellationToken)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            return Ok(await authService.IssueLanAccessAsync(cancellationToken).ConfigureAwait(false));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = ex.Message });
+        }
+    }
 }

@@ -1276,6 +1276,49 @@ namespace RestaurantPOS.Infrastructure.Persistence.Migrations.Branch
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("RestaurantPOS.Domain.Entities.Operations.TableOpenOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SyncStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TableNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("BranchId", "TableNumber")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BranchId");
+
+                    b.ToTable("TableOpenOrders");
+                });
+
             modelBuilder.Entity("RestaurantPOS.Domain.Entities.Printing.PrintJob", b =>
                 {
                     b.Property<Guid>("Id")

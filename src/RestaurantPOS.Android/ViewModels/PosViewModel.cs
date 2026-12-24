@@ -245,15 +245,22 @@ public partial class PosViewModel(
 
     private async Task LoadCatalogAsync()
     {
+        var (categories, products) = await catalogService.GetCatalogSnapshotAsync().ConfigureAwait(false);
+
         Categories.Clear();
-        foreach (var category in await catalogService.GetCategoriesAsync().ConfigureAwait(false))
+        foreach (var category in categories)
         {
             Categories.Add(category);
         }
 
         _allProducts.Clear();
-        _allProducts.AddRange(await catalogService.GetProductsAsync().ConfigureAwait(false));
-        SelectedCategory = Categories.FirstOrDefault();
+        _allProducts.AddRange(products);
+        SelectedCategory = Categories.FirstOrDefault(category =>
+            _allProducts.Any(product => product.CategoryId == category.Id))
+            ?? Categories.FirstOrDefault();
+        StatusMessage = _allProducts.Count == 0
+            ? "No menu items — check Cloud API (5031) token and PreferCloudCatalog."
+            : $"Menu loaded ({_allProducts.Count} items).";
         await RefreshHeldOrdersAsync().ConfigureAwait(false);
         ApplyProductFilter();
     }

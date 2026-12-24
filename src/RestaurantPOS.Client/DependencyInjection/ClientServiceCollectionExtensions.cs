@@ -23,26 +23,23 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton<IConnectionStatusService, ConnectionStatusService>();
         services.AddSingleton<ILocalOrderStore, LocalOrderStore>();
         services.AddSingleton<IDeviceSettingsService, DeviceSettingsService>();
+        services.AddSingleton<IMobileApiEndpoints, MobileApiEndpoints>();
+        services.AddSingleton<IMobileApiHealthService, MobileApiHealthService>();
+        services.AddTransient<BranchApiRoutingHandler>();
+        services.AddTransient<CloudApiRoutingHandler>();
         services.AddSingleton<IGstBillComposer, GstBillComposer>();
         services.AddSingleton<ICatalogService, CatalogService>();
 
+        services.AddTransient<ICloudCatalogApiClient, CloudCatalogApiClient>();
         services.AddTransient<IAuthApiClient, AuthApiClient>();
         services.AddTransient<ITenancyApiClient, TenancyApiClient>();
         services.AddTransient<IBranchPosApiClient, BranchPosApiClient>();
 
-        services.AddHttpClient("BranchApi", (provider, client) =>
-        {
-            var options = provider.GetRequiredService<IOptions<MobileClientOptions>>().Value;
-            client.BaseAddress = new Uri(options.BranchApiBaseUrl.TrimEnd('/') + "/");
-            client.Timeout = TimeSpan.FromSeconds(12);
-        });
+        services.AddHttpClient("BranchApi", client => client.Timeout = TimeSpan.FromSeconds(12))
+            .AddHttpMessageHandler<BranchApiRoutingHandler>();
 
-        services.AddHttpClient("CloudApi", (provider, client) =>
-        {
-            var options = provider.GetRequiredService<IOptions<MobileClientOptions>>().Value;
-            client.BaseAddress = new Uri(options.CloudApiBaseUrl.TrimEnd('/') + "/");
-            client.Timeout = TimeSpan.FromSeconds(12);
-        });
+        services.AddHttpClient("CloudApi", client => client.Timeout = TimeSpan.FromSeconds(12))
+            .AddHttpMessageHandler<CloudApiRoutingHandler>();
 
         services.AddSingleton<ConnectivityMonitorService>();
         services.AddSingleton<BackgroundSyncService>();

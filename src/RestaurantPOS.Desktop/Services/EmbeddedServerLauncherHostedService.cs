@@ -59,6 +59,30 @@ public sealed class EmbeddedServerLauncherHostedService(
         (_cloudProcess, _startedCloud) = results[0];
         (_branchProcess, _startedBranch) = results[1];
         PersistProcessRegistry();
+
+        _ = Task.Run(() => WaitForEmbeddedWarmupAsync(_cloudProcess, _startedCloud, _options.CloudApiBaseUrl,
+            _branchProcess, _startedBranch, _options.BranchApiBaseUrl));
+    }
+
+    private async Task WaitForEmbeddedWarmupAsync(
+        Process? cloudProcess,
+        bool startedCloud,
+        string cloudUrl,
+        Process? branchProcess,
+        bool startedBranch,
+        string branchUrl)
+    {
+        if (startedCloud && cloudProcess is { HasExited: false })
+        {
+            await WaitForHealthyAsync(cloudUrl, cloudProcess, TimeSpan.FromSeconds(90), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        if (startedBranch && branchProcess is { HasExited: false })
+        {
+            await WaitForHealthyAsync(branchUrl, branchProcess, TimeSpan.FromSeconds(90), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -122,14 +146,15 @@ public sealed class EmbeddedServerLauncherHostedService(
         try
         {
             var logPath = Path.Combine(GetLogDirectory(), $"{assemblyName}.log");
-            var process = StartHiddenApiProcess(executable, workDir, urls, sqlitePath, logPath, useEmbeddedSqlite);
+            var process = StartHiddenApiProcess(
+                executable,
+                workDir,
+                urls,
+                sqlitePath,
+                logPath,
+                useEmbeddedSqlite,
+                embeddedCloudUsesSqlite: !useEmbeddedSqlite && _options.EmbeddedCloudUsesSqlite);
             logger.LogInformation("Started {Assembly} at {Url} (hidden). Log: {LogPath}", assemblyName, urls, logPath);
-
-            if (!await WaitForHealthyAsync(urls, process, TimeSpan.FromSeconds(60), cancellationToken).ConfigureAwait(false))
-            {
-                var exitHint = process.HasExited ? $" (process exited with code {process.ExitCode})" : string.Empty;
-                logger.LogWarning("{Assembly} did not become healthy in time at {Url}{ExitHint}. See {LogPath}.", assemblyName, urls, exitHint, logPath);
-            }
 
             return (process, true);
         }
@@ -146,11 +171,12 @@ public sealed class EmbeddedServerLauncherHostedService(
         string urls,
         string sqlitePath,
         string logPath,
-        bool useEmbeddedSqlite)
+        bool useEmbeddedSqlite,
+        bool embeddedCloudUsesSqlite)
     {
         File.WriteAllText(logPath, $"[{DateTimeOffset.UtcNow:u}] Starting {executable}{Environment.NewLine}");
 
-        if (!useEmbeddedSqlite && NeonEnvFileLoader.ShouldLoadNeonEnvFile)
+        if (!useEmbeddedSqlite && !embeddedCloudUsesSqlite && NeonEnvFileLoader.ShouldLoadNeonEnvFile)
         {
             NeonEnvFileLoader.TryApplyProcessEnvironment(AppContext.BaseDirectory);
         }
@@ -168,20 +194,25 @@ public sealed class EmbeddedServerLauncherHostedService(
 
         startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         startInfo.Environment["DOTNET_ENVIRONMENT"] = "Development";
-        startInfo.Environment["ASPNETCORE_URLS"] = urls;
-        if (useEmbeddedSqlite)
+        startInfo.Environment["ASPNETCORE_URLS"] = LanApiBinding.ToListenUrl(urls);
+        if (useEmbeddedSqlite || embeddedCloudUsesSqlite)
         {
-            var branchDb = Environment.GetEnvironmentVariable("Testing__SqliteDatabasePath");
+            var overrideDb = Environment.GetEnvironmentVariable("Testing__SqliteDatabasePath");
             startInfo.Environment["Testing__SqliteDatabasePath"] =
-                string.IsNullOrWhiteSpace(branchDb) ? sqlitePath : branchDb;
+                string.IsNullOrWhiteSpace(overrideDb) ? sqlitePath : overrideDb;
             startInfo.Environment["RESTAURANTPOS_EMBEDDED"] = "1";
             startInfo.Environment["RESTAURANTPOS_LOCAL_DATABASE_ONLY"] = "1";
         }
-        else if (NeonEnvFileLoader.ShouldLoadNeonEnvFile)
+        else
+        {
+            startInfo.Environment.Remove("Testing__SqliteDatabasePath");
+        }
+
+        if (!useEmbeddedSqlite && !embeddedCloudUsesSqlite && NeonEnvFileLoader.ShouldLoadNeonEnvFile)
         {
             CopyNeonEnvironmentTo(startInfo.Environment);
         }
-        else
+        else if (!useEmbeddedSqlite && !embeddedCloudUsesSqlite)
         {
             startInfo.Environment["RESTAURANTPOS_LOCAL_DATABASE_ONLY"] = "1";
             startInfo.Environment["RESTAURANTPOS_EMBEDDED"] = "1";

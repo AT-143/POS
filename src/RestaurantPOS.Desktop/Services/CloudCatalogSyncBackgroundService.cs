@@ -14,6 +14,7 @@ public sealed class CloudCatalogSyncBackgroundService(
     ICloudCatalogSyncService catalogSync,
     ICloudBillSyncService billSync,
     IBranchKotSyncService kotSync,
+    IBranchCatalogReplicationService branchCatalogReplication,
     ILocalOrderStore localOrderStore,
     IOptions<DesktopOptions> options,
     ILogger<CloudCatalogSyncBackgroundService> logger) : BackgroundService
@@ -56,12 +57,16 @@ public sealed class CloudCatalogSyncBackgroundService(
                     {
                         await catalogSync.ReconcileLocalToCloudAsync(drainPendingFirst: false, stoppingToken)
                             .ConfigureAwait(false);
+                        await branchCatalogReplication.ReplicateLocalMenuToBranchAsync(stoppingToken)
+                            .ConfigureAwait(false);
                         _lastReconcileUtc = now;
                         _lastPullUtc = now;
                     }
                     else if (shouldPull)
                     {
                         await catalogSync.PullFromCloudAsync(stoppingToken).ConfigureAwait(false);
+                        await branchCatalogReplication.ReplicateLocalMenuToBranchAsync(stoppingToken)
+                            .ConfigureAwait(false);
                         _lastPullUtc = now;
                     }
 

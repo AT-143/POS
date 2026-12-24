@@ -1,0 +1,70 @@
+<UserControl x:Class="RestaurantPOS.Desktop.Views.WaitersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:RestaurantPOS.Desktop.Converters">
+    <Grid Margin="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="32" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0">
+            <TextBlock Text="Pair waiter phone" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="Staff scan this QR in the waiter app — no IP typing."
+                       TextWrapping="Wrap" Margin="0,8,0,16"
+                       Foreground="{DynamicResource TextMutedBrush}" FontSize="13" />
+            <Border Background="White" CornerRadius="12" Padding="16" HorizontalAlignment="Center"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Image Source="{Binding PairingQrImage}" Width="256" Height="256"
+                       Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            </Border>
+            <TextBlock Text="{Binding PairingHint}" FontWeight="SemiBold" Margin="0,12,0,4"
+                       HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding LanAddressNote}" FontSize="11" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+            <Button Content="Refresh QR &amp; list" Margin="0,16,0,0" MinHeight="40"
+                    Command="{Binding RefreshCommand}" Style="{StaticResource NavButtonStyle}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+            <TextBlock Text="Waiters on Wi‑Fi" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,16"
+                       Foreground="{DynamicResource TextMutedBrush}" FontSize="13" />
+            <ListView ItemsSource="{Binding Waiters}" BorderThickness="1"
+                      BorderBrush="{DynamicResource BorderBrush}" MinHeight="280">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Name" Width="180"
+                                        DisplayMemberBinding="{Binding DisplayName}" />
+                        <GridViewColumn Header="Status" Width="120">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Offline" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                        <Setter Property="Text" Value="Connected" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Last seen (UTC)" Width="160"
+                                        DisplayMemberBinding="{Binding LastSeenUtc}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </StackPanel>
+    </Grid>
+</UserControl>

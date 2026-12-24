@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Cleartext HTTP permitted because waiters connect to user-entered LAN IPv4 addresses
+         (e.g. http://192.168.1.50:5030 and :5031) on restaurant Wi-Fi without public internet. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

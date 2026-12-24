@@ -125,6 +125,15 @@ public partial class App : System.Windows.Application
             .ConfigureAppConfiguration((context, config) =>
             {
                 config.SetBasePath(context.HostingEnvironment.ContentRootPath);
+                var preliminary = new ConfigurationBuilder()
+                    .SetBasePath(context.HostingEnvironment.ContentRootPath)
+                    .AddJsonFile("appsettings.json", optional: false)
+                    .Build();
+                if (preliminary.GetValue<bool>($"{DesktopOptions.SectionName}:EmbeddedCloudUsesSqlite"))
+                {
+                    Environment.SetEnvironmentVariable("RESTAURANTPOS_LOCAL_DATABASE_ONLY", "1");
+                }
+
                 NeonEnvFileLoader.TryApplySyncCredentialsFromEnvFile(context.HostingEnvironment.ContentRootPath);
                 NeonEnvFileLoader.TryApplyProcessEnvironment(context.HostingEnvironment.ContentRootPath);
                 config.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
@@ -208,7 +217,11 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IUILayoutService, LayoutService>();
         services.AddSingleton<IPosSalesModeService, PosSalesModeService>();
         services.AddSingleton<ITableSessionService, TableSessionService>();
-        services.AddSingleton<ITableOrderStore, TableOrderStore>();
+        services.AddSingleton<TableOrderStore>();
+        services.AddSingleton<IBranchTableOrderClient, BranchTableOrderClient>();
+        services.AddSingleton<IBranchWaitersClient, BranchWaitersClient>();
+        services.AddSingleton<WaiterPairingPayloadBuilder>();
+        services.AddSingleton<ITableOrderStore, BranchSyncedTableOrderStore>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<ILocalCatalogRepository, LocalCatalogRepository>();
         services.AddTransient<ICloudCatalogClient, CloudCatalogClient>();
@@ -217,6 +230,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<ICatalogService, CatalogService>();
         services.AddSingleton<ICloudSessionBootstrap, CloudSessionBootstrap>();
         services.AddSingleton<ICloudCatalogSyncService, CloudCatalogSyncService>();
+        services.AddSingleton<IBranchCatalogReplicationService, BranchCatalogReplicationService>();
         services.AddSingleton<ICloudBillSyncService, CloudBillSyncService>();
         services.AddSingleton<IBranchKotSyncService, BranchKotSyncService>();
         services.AddSingleton<ILocalBillArchiveService, LocalBillArchiveService>();
@@ -266,6 +280,7 @@ public partial class App : System.Windows.Application
         services.AddTransient<ExpenseTrackerViewModel>();
         services.AddTransient<ExpenseAllListViewModel>();
         services.AddTransient<LiveViewViewModel>();
+        services.AddTransient<WaitersViewModel>();
         services.AddTransient<PrinterSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<AppearanceViewModel>();

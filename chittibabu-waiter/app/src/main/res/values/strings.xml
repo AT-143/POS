@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Chittibabu Waiter</string>
+    <string name="restaurant_name">Chittibabu Kodi Pulav</string>
+    <string name="restaurant_subtitle">Andhra Kitchen • Dine-In Ordering</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_branch_offline">Branch offline</string>
+    <string name="status_cloud_offline">Cloud offline</string>
+    <string name="status_checking">Checking…</string>
+    <string name="error_timeout">Cannot reach PC — check Wi-Fi and firewall ports 5030–5031</string>
+    <string name="counter_billing_note">Final GST billing &amp; payment are handled at the counter POS.</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_save">Save</string>
+    <string name="action_add_items">Add items</string>
+    <string name="action_send_kot">Send KOT</string>
+    <string name="action_clear_table">Clear table</string>
+</resources>

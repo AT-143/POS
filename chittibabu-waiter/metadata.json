@@ -1,0 +1,6 @@
+{
+  "name": "Chittibabu Waiter",
+  "description": "Dine-in table ordering app for Chittibabu Kodi Pulav waiters connected to the counter RestaurantPOS Branch API over local Wi-Fi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

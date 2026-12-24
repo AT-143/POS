@@ -27,4 +27,10 @@ public sealed class MobileClientOptions
     public int BranchPollIntervalSeconds { get; set; } = 8;
 
     public int ConnectivityPollIntervalSeconds { get; set; } = 5;
+
+    /// <summary>When true, skip manual login if branch + cloud /health succeed (uses cloud lan-access in Development).</summary>
+    public bool GrantAccessWhenApisHealthy { get; set; } = true;
+
+    /// <summary>Load menu from Cloud API (same as counter PC). Branch API is used when false.</summary>
+    public bool PreferCloudCatalog { get; set; } = true;
 }

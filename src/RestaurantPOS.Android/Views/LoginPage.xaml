@@ -2,11 +2,16 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="RestaurantPOS.Android.Views.LoginPage"
-             Title="Sign in">
+             Title="Waiter">
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <Label Text="Restaurant POS" FontSize="28" FontAttributes="Bold" />
-            <Label Text="Cloud login (branch LAN). Billing works offline with SQLite queue when the branch API is down." />
+            <Label Text="Waiter" FontSize="28" FontAttributes="Bold" />
+            <Label Text="On the same Wi‑Fi as the counter PC, the app opens automatically when APIs respond. Manual sign-in is optional." />
+            <Label Text="Branch API" FontAttributes="Bold" />
+            <Entry Placeholder="http://192.168.0.135:5030" Text="{Binding BranchApiUrl}" Keyboard="Url" />
+            <Label Text="Cloud API" FontAttributes="Bold" />
+            <Entry Placeholder="http://192.168.0.135:5031" Text="{Binding CloudApiUrl}" Keyboard="Url" />
+            <Label Text="Account" FontAttributes="Bold" />
             <Entry Placeholder="Email" Text="{Binding Email}" Keyboard="Email" />
             <Entry Placeholder="Password" Text="{Binding Password}" IsPassword="True" />
             <Button Text="Sign in" Command="{Binding LoginCommand}" />

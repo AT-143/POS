@@ -36,7 +36,7 @@ Write-Host "RESTAURANTPOS_LOCAL_DATABASE_ONLY=1 — using Docker Postgres at loc
 if ($SeparateApiWindows) {
     Write-Host "Separate API console windows enabled (embedded auto-start disabled)." -ForegroundColor Yellow
 } else {
-    Write-Host "Desktop will auto-start Cloud + Branch APIs on localhost:5031 / 5030 (hidden)." -ForegroundColor Cyan
+    Write-Host "Desktop will auto-start Cloud + Branch APIs (LAN: 0.0.0.0:5030 / 5031; desktop still uses localhost)." -ForegroundColor Cyan
 }
 
 if (-not $SkipDocker) {

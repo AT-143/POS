@@ -11,4 +11,7 @@ public interface IAuthService
     Task<DeviceRegistrationResponse> RegisterDeviceAsync(
         DeviceRegistrationRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Development/LAN only — issue a token when APIs are reachable without a password.</summary>
+    Task<LoginResponse> IssueLanAccessAsync(CancellationToken cancellationToken = default);
 }

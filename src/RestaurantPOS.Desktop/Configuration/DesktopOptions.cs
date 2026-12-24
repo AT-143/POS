@@ -26,6 +26,12 @@ public sealed class DesktopOptions
     public bool UseCloudMenuAndBills { get; set; } = true;
 
     /// <summary>
+    /// When true, the embedded Cloud API uses SQLite under %LocalAppData%\RestaurantPOS\servers\cloud.db
+    /// (offline demo installer). When false, Cloud API uses Neon Postgres from <c>.env.local</c>.
+    /// </summary>
+    public bool EmbeddedCloudUsesSqlite { get; set; }
+
+    /// <summary>
     /// When true, the desktop app starts branch and cloud API processes in the background (no console windows).
     /// Requires API executables under servers\branch and servers\cloud next to the desktop exe (see publish-desktop-bundle.ps1).
     /// if they are not already running. Requires API executables beside the desktop install or under servers/.

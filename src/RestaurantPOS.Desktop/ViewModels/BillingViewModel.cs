@@ -1004,13 +1004,19 @@ public sealed partial class BillingViewModel : ViewModelBase
 
     private void EnsureBillNumbersReservedForCurrentCart()
     {
-        if (_dailySequenceReserved)
+        if (_dailySequenceReserved
+            && !string.IsNullOrWhiteSpace(BillNumber)
+            && !string.IsNullOrWhiteSpace(TokenNumber))
         {
             return;
         }
 
         AssignNewBillNumbers();
     }
+
+    private bool TableOrderNeedsBillIdentity() =>
+        CartLines.Count > 0
+        && (string.IsNullOrWhiteSpace(BillNumber) || string.IsNullOrWhiteSpace(TokenNumber));
 
     private string? OptionalCustomerName => string.IsNullOrWhiteSpace(CustomerName) ? null : CustomerName.Trim();
 
@@ -1095,12 +1101,21 @@ public sealed partial class BillingViewModel : ViewModelBase
 
         BillNumber = state.BillNumber;
         TokenNumber = state.TokenNumber;
-        _dailySequenceReserved = true;
         DiscountAmount = state.DiscountAmount;
         IsGstEnabled = state.IsGstEnabled;
         foreach (var line in TableOrderStore.ToCartLines(state.Lines))
         {
             CartLines.Add(line);
+        }
+
+        if (TableOrderNeedsBillIdentity())
+        {
+            AssignNewBillNumbers();
+            await PersistTableOrderAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            _dailySequenceReserved = true;
         }
 
         RecalculateTotals();
@@ -1120,6 +1135,8 @@ public sealed partial class BillingViewModel : ViewModelBase
             await _tableOrderStore.ClearAsync(tableNumber).ConfigureAwait(false);
             return;
         }
+
+        EnsureBillNumbersReservedForCurrentCart();
 
         var state = new TableOrderState
         {

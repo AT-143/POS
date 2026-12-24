@@ -68,6 +68,8 @@ public static class MauiProgram
         var app = builder.Build();
 
         app.Services.GetRequiredService<MobilePosDbContext>().Database.EnsureCreated();
+        app.Services.GetRequiredService<RestaurantPOS.Client.Services.IMobileApiEndpoints>()
+            .LoadFromDeviceSettingsAsync().GetAwaiter().GetResult();
         RestoreSession(app.Services);
 
         return app;

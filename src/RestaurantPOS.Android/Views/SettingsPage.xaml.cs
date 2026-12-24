@@ -9,4 +9,13 @@ public partial class SettingsPage : ContentPage
         BindingContext = viewModel;
         InitializeComponent();
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is SettingsViewModel vm)
+        {
+            _ = vm.InitializeAsync();
+        }
+    }
 }

@@ -23,6 +23,8 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options)
 
     public DbSet<DiningTable> DiningTables => Set<DiningTable>();
 
+    public DbSet<TableOpenOrder> TableOpenOrders => Set<TableOpenOrder>();
+
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();

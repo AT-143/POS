@@ -12,6 +12,7 @@ public sealed partial class DiningAreaViewModel : ViewModelBase
     private readonly ITableOrderStore _tableOrders;
     private readonly ITableSessionService _tableSession;
     private readonly IPosSalesModeService _salesMode;
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
 
     public DiningAreaViewModel(
         INavigationService navigation,
@@ -23,41 +24,80 @@ public sealed partial class DiningAreaViewModel : ViewModelBase
         _tableOrders = tableOrders;
         _tableSession = tableSession;
         _salesMode = salesMode;
-        _navigation.CurrentViewModelChanged += () =>
-        {
-            if (string.Equals(_navigation.CurrentRoute, "dining", StringComparison.OrdinalIgnoreCase))
-            {
-                _ = RefreshAsync();
-            }
-        };
-
-        _ = RefreshAsync();
+        _navigation.CurrentViewModelChanged += OnNavigationChanged;
     }
+
+    private System.Windows.Threading.DispatcherTimer? _pollTimer;
 
     public ObservableCollection<TableOrderSummary> Tables { get; } = [];
 
     [ObservableProperty]
     private string _statusMessage = "Tap a table to add items and print the bill when guests leave.";
 
+    private void OnNavigationChanged()
+    {
+        if (ReferenceEquals(_navigation.CurrentViewModel, this))
+        {
+            EnsurePollingStarted();
+            _ = RefreshAsync();
+            return;
+        }
+
+        _pollTimer?.Stop();
+    }
+
+    private void EnsurePollingStarted()
+    {
+        if (_pollTimer is null)
+        {
+            _pollTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(5),
+            };
+            _pollTimer.Tick += async (_, _) =>
+            {
+                if (ReferenceEquals(_navigation.CurrentViewModel, this))
+                {
+                    await RefreshAsync().ConfigureAwait(true);
+                }
+            };
+        }
+
+        if (!_pollTimer.IsEnabled)
+        {
+            _pollTimer.Start();
+        }
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        Tables.Clear();
+        await _refreshGate.WaitAsync().ConfigureAwait(true);
         try
         {
-            foreach (var summary in await _tableOrders.ListSummariesAsync().ConfigureAwait(true))
+            Tables.Clear();
+            try
             {
-                Tables.Add(summary);
+                foreach (var summary in await _tableOrders.ListSummariesAsync().ConfigureAwait(true))
+                {
+                    Tables.Add(summary);
+                }
+
+                StatusMessage = "Tap a table to add items and print the bill when guests leave.";
+            }
+            catch (Exception ex)
+            {
+                for (var table = 1; table <= ITableOrderStore.TableCount; table++)
+                {
+                    Tables.Add(new TableOrderSummary { TableNumber = table });
+                }
+
+                StatusMessage = $"Showing tables (offline data): {ex.Message}";
             }
         }
-        catch (Exception ex)
+        finally
         {
-            for (var table = 1; table <= ITableOrderStore.TableCount; table++)
-            {
-                Tables.Add(new TableOrderSummary { TableNumber = table });
-            }
-
-            StatusMessage = $"Showing tables (offline data): {ex.Message}";
+            _refreshGate.Release();
         }
     }
 

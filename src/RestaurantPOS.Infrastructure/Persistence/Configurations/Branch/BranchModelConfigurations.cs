@@ -303,3 +303,13 @@ internal sealed class BranchAuditLogConfiguration : IEntityTypeConfiguration<Aud
         builder.HasIndex(entity => new { entity.OrganizationId, entity.BranchId, entity.CreatedAtUtc });
     }
 }
+
+internal sealed class TableOpenOrderConfiguration : IEntityTypeConfiguration<TableOpenOrder>
+{
+    public void Configure(EntityTypeBuilder<TableOpenOrder> builder)
+    {
+        builder.ConfigureBranchScopedEntity();
+        builder.Property(entity => entity.PayloadJson).IsRequired();
+        builder.HasIndex(entity => new { entity.BranchId, entity.TableNumber }).IsUnique();
+    }
+}

@@ -27,6 +27,15 @@ app.MapRestaurantPosEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {
+    await using (var schemaScope = app.Services.CreateAsyncScope())
+    {
+        await BranchDbSeed.EnsureSchemaAsync(
+            schemaScope.ServiceProvider.GetRequiredService<BranchDbContext>()).ConfigureAwait(false);
+    }
+}
+
+if (!app.Environment.IsEnvironment("Testing"))
+{
     app.Lifetime.ApplicationStarted.Register(() =>
     {
         _ = Task.Run(async () =>

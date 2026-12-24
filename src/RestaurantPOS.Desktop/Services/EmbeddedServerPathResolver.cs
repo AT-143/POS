@@ -28,7 +28,17 @@ internal static class EmbeddedServerPathResolver
         for (var depth = 0; depth < 10 && directory is not null; depth++, directory = directory.Parent)
         {
             var projectRoot = directory.FullName;
-            foreach (var configuration in new[] { "Release", "Debug" })
+            var configurations = string.Equals(
+                Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"),
+                "Development",
+                StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+                    "Development",
+                    StringComparison.OrdinalIgnoreCase)
+                ? new[] { "Debug", "Release" }
+                : new[] { "Release", "Debug" };
+            foreach (var configuration in configurations)
             {
                 foreach (var tfm in new[] { "net10.0", "net10.0\\win-x64" })
                 {

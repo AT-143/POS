@@ -14,16 +14,21 @@ namespace RestaurantPOS.Infrastructure.Seed;
 
 public static class BranchDbSeed
 {
-    public static async Task SeedAsync(BranchDbContext dbContext, ILogger logger, CancellationToken cancellationToken = default)
+    public static async Task EnsureSchemaAsync(BranchDbContext dbContext, CancellationToken cancellationToken = default)
     {
         if (IsSqlite(dbContext))
         {
-            await dbContext.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
+            await ApplyBranchSqliteSchemaAsync(dbContext, cancellationToken).ConfigureAwait(false);
         }
         else
         {
             await dbContext.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    public static async Task SeedAsync(BranchDbContext dbContext, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(dbContext, cancellationToken).ConfigureAwait(false);
 
         if (await dbContext.TaxClassifications.AnyAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -112,13 +117,16 @@ public static class BranchDbSeed
                 TakeawayBasePrice = 120m,
                 UnitCost = 45m,
             });
-            dbContext.DiningTables.Add(new DiningTable
+            for (var table = 1; table <= 8; table++)
             {
-                OrganizationId = SeedIds.OrganizationId,
-                BranchId = SeedIds.BranchId,
-                Name = "T1",
-                Capacity = 4,
-            });
+                dbContext.DiningTables.Add(new DiningTable
+                {
+                    OrganizationId = SeedIds.OrganizationId,
+                    BranchId = SeedIds.BranchId,
+                    Name = $"T{table}",
+                    Capacity = 4,
+                });
+            }
         }
 
         var kitchenPrinterId = Guid.NewGuid();
@@ -186,6 +194,22 @@ public static class BranchDbSeed
         dbContext.Printers.Add(billingPrinter);
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyBranchSqliteSchemaAsync(
+        BranchDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await dbContext.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await BranchSqliteSchemaPatcher.ApplyAsync(dbContext, cancellationToken).ConfigureAwait(false);
     }
 
     private static bool IsSqlite(DbContext dbContext) =>

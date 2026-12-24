@@ -14,11 +14,16 @@ public interface ICatalogService
 
     Task<IReadOnlyList<ProductItem>> GetProductsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Categories and products from the same API (cloud or branch) so category ids match.</summary>
+    Task<(IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)> GetCatalogSnapshotAsync(
+        CancellationToken cancellationToken = default);
+
     event EventHandler? CatalogRefreshed;
 }
 
 public sealed class CatalogService(
     IBranchPosApiClient branchApi,
+    ICloudCatalogApiClient cloudCatalogApi,
     MobilePosDbContext db,
     IOptions<MobileClientOptions> options) : ICatalogService
 {
@@ -28,55 +33,19 @@ public sealed class CatalogService(
 
     public async Task<IReadOnlyList<CategoryItem>> GetCategoriesAsync(CancellationToken cancellationToken = default)
     {
-        if (options.Value.UseSampleCatalog)
-        {
-            var sample = SampleCatalogService.GetCategories();
-            await CacheCategoriesAsync(sample, cancellationToken).ConfigureAwait(false);
-            return sample;
-        }
-
-        try
-        {
-            var mapped = await branchApi.GetCategoriesAsync(cancellationToken).ConfigureAwait(false);
-            if (mapped.Count > 0)
-            {
-                await CacheCategoriesAsync(mapped, cancellationToken).ConfigureAwait(false);
-                return mapped;
-            }
-        }
-        catch
-        {
-            // fall through to cache
-        }
-
-        return await ReadCachedCategoriesAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await GetCatalogSnapshotInternalAsync(cancellationToken).ConfigureAwait(false);
+        return snapshot.Categories;
     }
 
     public async Task<IReadOnlyList<ProductItem>> GetProductsAsync(CancellationToken cancellationToken = default)
     {
-        if (options.Value.UseSampleCatalog)
-        {
-            var sample = SampleCatalogService.GetProducts();
-            await CacheProductsAsync(sample, cancellationToken).ConfigureAwait(false);
-            return sample;
-        }
-
-        try
-        {
-            var mapped = await branchApi.GetProductsAsync(cancellationToken).ConfigureAwait(false);
-            if (mapped.Count > 0)
-            {
-                await CacheProductsAsync(mapped, cancellationToken).ConfigureAwait(false);
-                return mapped;
-            }
-        }
-        catch
-        {
-            // fall through
-        }
-
-        return await ReadCachedProductsAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await GetCatalogSnapshotInternalAsync(cancellationToken).ConfigureAwait(false);
+        return snapshot.Products;
     }
+
+    public Task<(IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)> GetCatalogSnapshotAsync(
+        CancellationToken cancellationToken = default) =>
+        GetCatalogSnapshotInternalAsync(cancellationToken);
 
     public async Task RefreshFromBranchAsync(CancellationToken cancellationToken = default)
     {
@@ -85,19 +54,117 @@ public sealed class CatalogService(
             return;
         }
 
-        var categories = await branchApi.GetCategoriesAsync(cancellationToken).ConfigureAwait(false);
-        if (categories.Count > 0)
-        {
-            await CacheCategoriesAsync(categories, cancellationToken).ConfigureAwait(false);
-        }
-
-        var products = await branchApi.GetProductsAsync(cancellationToken).ConfigureAwait(false);
-        if (products.Count > 0)
-        {
-            await CacheProductsAsync(products, cancellationToken).ConfigureAwait(false);
-        }
-
+        _cachedSnapshot = null;
+        _ = await GetCatalogSnapshotInternalAsync(cancellationToken, forceRefresh: true).ConfigureAwait(false);
         CatalogRefreshed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private (IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)? _cachedSnapshot;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+
+    private async Task<(IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)> GetCatalogSnapshotInternalAsync(
+        CancellationToken cancellationToken = default,
+        bool forceRefresh = false)
+    {
+        if (options.Value.UseSampleCatalog)
+        {
+            var categories = SampleCatalogService.GetCategories();
+            var products = SampleCatalogService.GetProducts();
+            await CacheCatalogAsync(categories, products, cancellationToken).ConfigureAwait(false);
+            return (categories, products);
+        }
+
+        if (!forceRefresh && _cachedSnapshot is { } snapshot && snapshot.Categories.Count > 0 && snapshot.Products.Count > 0)
+        {
+            return snapshot;
+        }
+
+        await _loadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!forceRefresh && _cachedSnapshot is { } hit && hit.Categories.Count > 0 && hit.Products.Count > 0)
+            {
+                return hit;
+            }
+
+            if (await TryLoadCloudBundleAsync(cancellationToken).ConfigureAwait(false) is { } cloud)
+            {
+                _cachedSnapshot = cloud;
+                await CacheCatalogAsync(cloud.Categories, cloud.Products, cancellationToken).ConfigureAwait(false);
+                return cloud;
+            }
+
+            if (await TryLoadBranchBundleAsync(cancellationToken).ConfigureAwait(false) is { } branch)
+            {
+                _cachedSnapshot = branch;
+                await CacheCatalogAsync(branch.Categories, branch.Products, cancellationToken).ConfigureAwait(false);
+                return branch;
+            }
+
+            var cached = (
+                Categories: await ReadCachedCategoriesAsync(cancellationToken).ConfigureAwait(false),
+                Products: await ReadCachedProductsAsync(cancellationToken).ConfigureAwait(false));
+            _cachedSnapshot = cached;
+            return cached;
+        }
+        finally
+        {
+            _loadGate.Release();
+        }
+    }
+
+    private async Task<(IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)?> TryLoadCloudBundleAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!options.Value.PreferCloudCatalog)
+        {
+            return null;
+        }
+
+        try
+        {
+            var categories = await cloudCatalogApi.GetCategoriesAsync(cancellationToken).ConfigureAwait(false);
+            var products = await cloudCatalogApi.GetProductsAsync(cancellationToken).ConfigureAwait(false);
+            if (categories.Count > 0 && products.Count > 0)
+            {
+                return (categories, products);
+            }
+        }
+        catch
+        {
+            // try branch
+        }
+
+        return null;
+    }
+
+    private async Task<(IReadOnlyList<CategoryItem> Categories, IReadOnlyList<ProductItem> Products)?> TryLoadBranchBundleAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var categories = await branchApi.GetCategoriesAsync(cancellationToken).ConfigureAwait(false);
+            var products = await branchApi.GetProductsAsync(cancellationToken).ConfigureAwait(false);
+            if (categories.Count > 0 && products.Count > 0)
+            {
+                return (categories, products);
+            }
+        }
+        catch
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    private async Task CacheCatalogAsync(
+        IReadOnlyList<CategoryItem> categories,
+        IReadOnlyList<ProductItem> products,
+        CancellationToken cancellationToken)
+    {
+        await CacheCategoriesAsync(categories, cancellationToken).ConfigureAwait(false);
+        await CacheProductsAsync(products, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task CacheCategoriesAsync(IReadOnlyList<CategoryItem> categories, CancellationToken cancellationToken)

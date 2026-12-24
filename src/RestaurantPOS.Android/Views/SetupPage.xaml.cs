@@ -15,7 +15,7 @@ public partial class SetupPage : ContentPage
         base.OnAppearing();
         if (BindingContext is SetupViewModel vm)
         {
-            vm.LoadBranchesCommand.Execute(null);
+            _ = vm.InitializeAsync();
         }
     }
 }

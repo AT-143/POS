@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_cream">#FFFCF8F2</color>
+    <color name="brand_crimson">#FF9E2A2B</color>
+    <color name="brand_saffron">#FFD97706</color>
+    <color name="brand_leaf">#FF1B7A43</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
